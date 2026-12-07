@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="https://www.thymeleaf.org">
+  <body>
+    <div th:fragment="empty-state(title, description, hint)" class="empty-inline">
+      <span class="empty-inline__dot" aria-hidden="true"></span>
+      <div class="empty-inline__body">
+        <strong class="empty-inline__title" th:text="${title}">暂无内容</strong>
+        <span
+          class="empty-inline__desc"
+          th:if="${not #strings.isEmpty(description)}"
+          th:text="${description}"
+        >
+          可在 Halo 后台完成配置后刷新查看。
+        </span>
+        <span
+          class="empty-inline__hint"
+          th:if="${not #strings.isEmpty(hint)}"
+          th:text="${hint}"
+        ></span>
+      </div>
+      <a class="empty-inline__action" href="/console/zyyo-homepage" target="_blank" rel="noopener noreferrer">
+        前往配置 ↗
+      </a>
+    </div>
+  </body>
+</html>

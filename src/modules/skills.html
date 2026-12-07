@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="https://www.thymeleaf.org">
+  <body>
+    <th:block
+      th:fragment="skills(sectionTitle)"
+      th:with="
+        rawSkills=${theme.config?.skills?.items},
+        hasSkills=${not #lists.isEmpty(rawSkills)},
+        resolvedTitle=${not #strings.isEmpty(sectionTitle) ? sectionTitle : '技术栈与工具'}
+      "
+    >
+      <section
+        id="section-skills"
+        class="editorial-section editorial-section--skills"
+        aria-labelledby="section-skills-heading"
+        th:if="${hasSkills}"
+      >
+        <div class="zyyo-container">
+          <div class="editorial-head">
+            <span class="editorial-index">STACK</span>
+            <h2 id="section-skills-heading" class="editorial-title" th:text="${resolvedTitle}">
+              技术栈与工具
+            </h2>
+          </div>
+
+          <div class="skills-spec-table">
+            <th:block th:each="group : ${rawSkills}">
+              <div
+                class="skills-spec-row"
+                th:if="${group != null and (not #strings.isEmpty(group.category) or not #strings.isEmpty(group.tags))}"
+                th:with="
+                  normalizedItems=${not #strings.isEmpty(group.tags) ? #strings.replace(group.tags, '，', ',') : ''},
+                  itemTokens=${not #strings.isEmpty(normalizedItems) ? #strings.arraySplit(normalizedItems, ',') : null}
+                "
+              >
+                <div
+                  class="skills-spec-row__cat"
+                  th:if="${not #strings.isEmpty(group.category)}"
+                  th:text="${group.category}"
+                >
+                  技能领域
+                </div>
+                <ul
+                  class="skills-spec-row__items"
+                  th:if="${itemTokens != null and #arrays.length(itemTokens) gt 0}"
+                >
+                  <th:block
+                    th:each="rawItem : ${itemTokens}"
+                    th:with="itemText=${#strings.trim(rawItem)}"
+                  >
+                    <li
+                      class="spec-token"
+                      th:if="${not #strings.isEmpty(itemText)}"
+                      th:text="${itemText}"
+                    >
+                      技能项
+                    </li>
+                  </th:block>
+                </ul>
+              </div>
+            </th:block>
+          </div>
+        </div>
+      </section>
+    </th:block>
+  </body>
+</html>

@@ -1,0 +1,21 @@
+apiVersion: theme.halo.run/v1alpha1
+kind: Theme
+metadata:
+  name: theme-vcard-portfolio
+spec:
+  displayName: 个人项目主题
+  author:
+    name: Theme Maintainer
+  description: 个人主页、站点导航与软件作品集展示 Halo 主题，支持全屏壁纸、多套主题皮肤、分类站点导航、软件项目展示、技能标签，并在 Halo 后台提供专属「主页管理」可视化控制台面板（ui-plugin）。
+  settingName: "theme-vcard-portfolio-setting"
+  configMapName: "theme-vcard-portfolio-configMap"
+  version: "2.0.0"
+  requires: ">=2.26.0"
+  license:
+    - name: "MIT"
+      url: "https://opensource.org/licenses/MIT"
+  customTemplates:
+    page:
+      - name: 软件项目详情
+        description: 可选为单个软件项目创建富文本独立详情页，展示封面、元数据、长文介绍与外部链接
+        file: page_project

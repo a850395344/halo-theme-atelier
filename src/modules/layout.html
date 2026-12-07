@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html
+  lang="zh-CN"
+  xmlns:th="https://www.thymeleaf.org"
+  th:lang="${#locale != null ? #locale.toLanguageTag() : 'zh-CN'}"
+  th:fragment="layout(pageTitle, isHome, content)"
+  th:attr="
+    data-default-theme=${not #strings.isEmpty(theme.config?.appearance?.default_color_mode) ? theme.config.appearance.default_color_mode : 'dark'},
+    data-preset=${not #strings.isEmpty(theme.config?.appearance?.theme_preset) ? theme.config.appearance.theme_preset : 'dark'},
+    data-card-blur=${theme.config?.appearance?.card_blur != false ? 'true' : 'false'},
+    data-click-effect=${theme.config?.appearance?.click_effect != false ? 'true' : 'false'},
+    data-bg-blur=${not #strings.isEmpty(theme.config?.appearance?.bg_blur) ? theme.config.appearance.bg_blur : '12'},
+    data-has-wallpaper=${theme.config?.appearance?.bg_type == 'image' and not #strings.isEmpty(theme.config?.appearance?.bg_image) ? 'true' : 'false'}
+  "
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title
+      th:text="${not #strings.isEmpty(pageTitle) ? pageTitle + ' - ' + site.title : site.title + (not #strings.isEmpty(site.subtitle) ? ' - ' + site.subtitle : '')}"
+    >
+      个人主页与软件作品集
+    </title>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var defaultMode = root.getAttribute("data-default-theme") || "dark";
+        var preset = root.getAttribute("data-preset") || "dark";
+        var storedMode = null;
+        try {
+          storedMode = window.localStorage.getItem("zyyo-halo-mode");
+        } catch (e) {
+          storedMode = null;
+        }
+        var mode =
+          storedMode === "light" || storedMode === "dark"
+            ? storedMode
+            : defaultMode;
+        if (mode === "system") {
+          var prefersLight = false;
+          try {
+            prefersLight =
+              window.matchMedia &&
+              window.matchMedia("(prefers-color-scheme: light)").matches;
+          } catch (e) {
+            prefersLight = false;
+          }
+          mode = prefersLight ? "light" : "dark";
+        }
+        if ((preset === "light" || preset === "mint") && !storedMode) {
+          mode = "light";
+        }
+        root.setAttribute("data-theme", mode === "light" ? "light" : "dark");
+        root.setAttribute("data-preset", preset);
+      })();
+    </script>
+    <link rel="stylesheet" href="/styles/main.css" />
+    <script type="module" src="/scripts/main.ts"></script>
+  </head>
+  <body class="zyyo-body">
+    <a class="skip-link" href="#main-content">跳至主要内容</a>
+
+    <!-- 全屏自定义壁纸层 -->
+    <th:block
+      th:with="
+        bgType=${theme.config?.appearance?.bg_type},
+        bgImage=${theme.config?.appearance?.bg_image},
+        hasWallpaper=${(bgType == 'image' and not #strings.isEmpty(bgImage)) or not #strings.isEmpty(bgImage)},
+        blurPx=${not #strings.isEmpty(theme.config?.appearance?.bg_blur) ? theme.config.appearance.bg_blur : '12'}
+      "
+    >
+      <div class="bg-stage" aria-hidden="true">
+        <div
+          th:if="${not #strings.isEmpty(bgImage)}"
+          class="bg-stage__wallpaper"
+          th:style="'background-image: url(\'' + ${bgImage} + '\'); filter: blur(' + ${blurPx} + 'px);'"
+        ></div>
+        <div th:if="${not #strings.isEmpty(bgImage)}" class="bg-stage__scrim"></div>
+      </div>
+    </th:block>
+
+    <!-- 极简轻量单行顶栏 -->
+    <th:block
+      th:with="
+        cardName=${not #strings.isEmpty(theme.config?.profile?.display_name) ? theme.config.profile.display_name : site.title},
+        showSites=${theme.config?.appearance?.show_sites != false},
+        showProjects=${theme.config?.appearance?.show_projects != false},
+        showSkills=${theme.config?.appearance?.show_skills != false},
+        hasVisibleSkills=${showSkills == true and not #lists.isEmpty(theme.config?.skills?.items)},
+        showTimeline=${theme.config?.appearance?.show_timeline != false},
+        showContact=${theme.config?.appearance?.show_contact != false},
+        hasAnyNavLinks=${showSites == true or showProjects == true or hasVisibleSkills == true or showTimeline == true or showContact == true}
+      "
+    >
+      <header class="zyyo-navbar" data-navbar>
+        <div class="zyyo-container zyyo-navbar__inner">
+          <a class="zyyo-navbar__brand" th:href="@{/}">
+            <span class="brand-lissajous" aria-hidden="true">
+              <svg viewBox="0 0 32 20" width="24" height="15" fill="none" stroke="currentColor" stroke-width="1.7">
+                <path d="M8.5 16C4.4 16 1.5 13.3 1.5 10C1.5 6.7 4.4 4 8.5 4C13.6 4 18.4 16 23.5 16C27.6 16 30.5 13.3 30.5 10C30.5 6.7 27.6 4 23.5 4C18.4 4 13.6 16 8.5 16Z"></path>
+              </svg>
+            </span>
+            <span class="zyyo-navbar__wordmark" th:text="${cardName}">Dream</span>
+          </a>
+
+          <nav class="zyyo-navbar__links" aria-label="主导航" th:if="${hasAnyNavLinks == true}">
+            <a th:if="${showSites == true}" th:href="@{/#section-sites}">站点导览</a>
+            <a th:if="${showProjects == true}" th:href="@{/#section-projects}">软件作品</a>
+            <a th:if="${hasVisibleSkills == true}" th:href="@{/#section-skills}">技术栈</a>
+            <a th:if="${showTimeline == true}" th:href="@{/#section-timeline}">历程</a>
+            <a th:if="${showContact == true}" th:href="@{/#section-contact}">联系支持</a>
+          </nav>
+
+          <div class="zyyo-navbar__actions">
+            <button
+              type="button"
+              class="icon-btn"
+              data-theme-toggle
+              aria-label="切换白天或黑夜模式"
+              title="切换白天 / 黑夜模式"
+            >
+              <svg class="icon icon--sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2M12 20v2m-7.07-15.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-15.66 5.66-1.41 1.41m12.73-12.73-1.41 1.41"></path>
+              </svg>
+              <svg class="icon icon--moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </header>
+    </th:block>
+
+    <div
+      class="zyyo-page"
+      th:classappend="${isHome == true ? ' zyyo-page--home' : ' zyyo-page--subpage'}"
+    >
+      <main id="main-content" class="zyyo-main" tabindex="-1">
+        <th:block th:replace="${content}"></th:block>
+      </main>
+
+      <footer th:replace="~{modules/footer :: footer}"></footer>
+    </div>
+
+    <button
+      type="button"
+      class="back-to-top"
+      data-back-to-top
+      hidden
+      aria-label="返回顶部"
+      title="返回顶部"
+    >
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m18 15-6-6-6 6"></path>
+      </svg>
+    </button>
+  </body>
+</html>

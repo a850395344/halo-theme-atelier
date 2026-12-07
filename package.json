@@ -1,0 +1,24 @@
+{
+  "name": "theme-vcard-portfolio",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Halo (>=2.26.0) ZYYO-style personal portal & software portfolio theme with embedded Console UI management panel",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite build --watch",
+    "typecheck": "tsc --noEmit",
+    "build:templates": "vite build",
+    "build:ui": "npm --prefix ui-plugin run typecheck && npm --prefix ui-plugin run build",
+    "package": "theme-package",
+    "check": "node scripts/verify-theme.mjs",
+    "build": "npm run typecheck && npm run build:ui && vite build && theme-package && node scripts/verify-theme.mjs"
+  },
+  "devDependencies": {
+    "@halo-dev/theme-package-cli": "^1.2.0",
+    "@halo-dev/vite-plugin-halo-theme": "^1.0.3",
+    "js-yaml": "^4.1.1",
+    "typescript": "^5.8.2",
+    "vite": "^7.0.0"
+  }
+}

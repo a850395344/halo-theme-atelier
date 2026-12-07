@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html
+  lang="zh-CN"
+  xmlns:th="https://www.thymeleaf.org"
+  th:replace="~{modules/layout :: layout(pageTitle=${not #strings.isEmpty(error?.title) ? error.title : '访问异常'}, isHome=false, content=~{::content})}"
+>
+  <body>
+    <th:block th:fragment="content">
+      <div class="zyyo-container zyyo-subpage-wrap">
+      <section class="error-state" aria-labelledby="error-general-title">
+        <p
+          class="error-state__code"
+          th:text="${error?.status != null ? error.status : 'ERROR'}"
+        >
+          500
+        </p>
+        <h1
+          id="error-general-title"
+          class="error-state__title"
+          th:text="${not #strings.isEmpty(error?.title) ? error.title : '页面暂时无法正常显示'}"
+        >
+          页面暂时无法正常显示
+        </h1>
+        <p
+          class="error-state__desc"
+          th:text="${not #strings.isEmpty(error?.detail) ? error.detail : '请求处理过程中遇到了问题，请稍后重试或返回站点首页。'}"
+        >
+          请求处理过程中遇到了问题，请稍后重试或返回站点首页。
+        </p>
+        <div class="error-state__actions">
+          <a class="btn btn--primary" th:href="@{/}">返回首页</a>
+        </div>
+      </section>
+      </div>
+    </th:block>
+  </body>
+</html>

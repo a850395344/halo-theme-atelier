@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="https://www.thymeleaf.org">
+  <body>
+    <th:block
+      th:fragment="project-card(item)"
+      th:if="${item != null}"
+    >
+      <th:block
+        th:with="
+          linkedPage=${not #strings.isEmpty(item.page_name) ? singlePageFinder.getByName(item.page_name) : null},
+          validPage=${linkedPage != null and linkedPage.spec != null and linkedPage.spec.deleted != true and linkedPage.spec.publish != false and linkedPage.status != null and not #strings.isEmpty(linkedPage.status.permalink)},
+          pageTitle=${validPage ? linkedPage.spec.title : ''},
+          resolvedTitle=${not #strings.isEmpty(item.title) ? item.title : pageTitle},
+          resolvedSlug=${validPage and not #strings.isEmpty(linkedPage.spec.slug) ? linkedPage.spec.slug : (not #strings.isEmpty(item.slug) ? item.slug : #strings.replace(#strings.toLowerCase(resolvedTitle), ' ', '-'))},
+          resolvedPageUrl=${validPage ? linkedPage.status.permalink : ''},
+          resolvedCover=${not #strings.isEmpty(item.cover) ? item.cover : (validPage ? linkedPage.spec.cover : '')},
+          pageExcerpt=${validPage ? (not #strings.isEmpty(linkedPage.status.excerpt) ? linkedPage.status.excerpt : linkedPage.spec?.excerpt?.raw) : ''},
+          resolvedSummary=${not #strings.isEmpty(item.summary) ? item.summary : pageExcerpt},
+          pageType=${validPage ? #annotations.get(linkedPage, 'vcard_project_type') : ''},
+          resolvedType=${not #strings.isEmpty(pageType) ? pageType : item.type},
+          pageOwnership=${validPage ? #annotations.get(linkedPage, 'vcard_project_ownership') : ''},
+          resolvedOwnership=${not #strings.isEmpty(pageOwnership) ? pageOwnership : item.ownership},
+          pageStatus=${validPage ? #annotations.get(linkedPage, 'vcard_project_status') : ''},
+          resolvedStatus=${not #strings.isEmpty(pageStatus) ? pageStatus : item.status},
+          pageVersion=${validPage ? #annotations.get(linkedPage, 'vcard_project_version') : ''},
+          resolvedVersion=${not #strings.isEmpty(pageVersion) ? pageVersion : item.version},
+          pageStack=${validPage ? #annotations.get(linkedPage, 'vcard_project_stack') : ''},
+          stackRaw=${not #strings.isEmpty(pageStack) ? pageStack : item.stack},
+          pageRole=${validPage ? #annotations.get(linkedPage, 'vcard_project_role') : ''},
+          resolvedRole=${not #strings.isEmpty(pageRole) ? pageRole : item.role},
+          pagePeriod=${validPage ? #annotations.get(linkedPage, 'vcard_project_period') : ''},
+          resolvedPeriod=${not #strings.isEmpty(pagePeriod) ? pagePeriod : item.period},
+          pageRepo=${validPage ? #annotations.get(linkedPage, 'vcard_project_repo') : ''},
+          resolvedRepo=${not #strings.isEmpty(pageRepo) ? pageRepo : item.repo_url},
+          pageDemo=${validPage ? #annotations.get(linkedPage, 'vcard_project_demo') : ''},
+          resolvedDemo=${not #strings.isEmpty(pageDemo) ? pageDemo : item.demo_url},
+          pageDocs=${validPage ? #annotations.get(linkedPage, 'vcard_project_docs') : ''},
+          resolvedDocs=${not #strings.isEmpty(pageDocs) ? pageDocs : item.docs_url},
+          pageDownload=${validPage ? #annotations.get(linkedPage, 'vcard_project_download') : ''},
+          resolvedDownload=${not #strings.isEmpty(pageDownload) ? pageDownload : item.download_url},
+          normalizedStack=${not #strings.isEmpty(stackRaw) ? #strings.replace(stackRaw, '，', ',') : ''},
+          stackItems=${not #strings.isEmpty(normalizedStack) ? #strings.arraySplit(normalizedStack, ',') : null},
+          hasBlocks=${not #lists.isEmpty(item.blocks)}
+        "
+      >
+        <article
+          th:if="${not #strings.isEmpty(resolvedTitle)}"
+          class="glass-card project-card"
+          data-project-card
+          th:attr="
+            data-project-stack=${normalizedStack},
+            data-project-slug=${resolvedSlug},
+            data-project-page-url=${resolvedPageUrl},
+            data-project-title=${resolvedTitle},
+            data-project-type=${resolvedType},
+            data-project-ownership=${resolvedOwnership},
+            data-project-status=${resolvedStatus},
+            data-project-version=${resolvedVersion},
+            data-project-role=${resolvedRole},
+            data-project-period=${resolvedPeriod},
+            data-project-cover=${resolvedCover},
+            data-project-summary=${resolvedSummary},
+            data-project-description=${item.description},
+            data-project-repo=${resolvedRepo},
+            data-project-demo=${resolvedDemo},
+            data-project-docs=${resolvedDocs},
+            data-project-download=${resolvedDownload}
+          "
+        >
+          <!-- 封面或工程铭牌（点击直接原路展开详情弹窗） -->
+          <button
+            th:if="${not #strings.isEmpty(resolvedCover)}"
+            type="button"
+            class="project-card__cover project-card__cover-btn"
+            data-project-modal-trigger
+            th:aria-label="${'查看 ' + resolvedTitle + ' 详情'}"
+          >
+            <img
+              th:src="${resolvedCover}"
+              alt=""
+              class="project-card__cover-img"
+              loading="lazy"
+              decoding="async"
+            />
+          </button>
+
+          <button
+            th:if="${#strings.isEmpty(resolvedCover)}"
+            type="button"
+            class="project-card__banner project-card__banner-btn"
+            data-project-modal-trigger
+            th:aria-label="${'查看 ' + resolvedTitle + ' 详情'}"
+          >
+            <span class="project-card__banner-icon">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="4 17 10 11 4 5"></polyline>
+                <line x1="12" x2="20" y1="19" y2="19"></line>
+              </svg>
+            </span>
+            <span
+              class="project-card__banner-slug"
+              th:text="${'/' + resolvedSlug}"
+            >
+              /software
+            </span>
+            <span
+              class="project-card__banner-ver"
+              th:if="${not #strings.isEmpty(resolvedVersion)}"
+              th:text="${resolvedVersion}"
+            >
+              v1.0.0
+            </span>
+          </button>
+
+          <div class="project-card__body">
+            <div
+              class="project-card__badges"
+              th:if="${not #strings.isEmpty(resolvedType) or not #strings.isEmpty(resolvedOwnership) or not #strings.isEmpty(resolvedStatus) or (not #strings.isEmpty(resolvedVersion) and not #strings.isEmpty(resolvedCover))}"
+            >
+              <span
+                class="badge badge--type"
+                th:if="${not #strings.isEmpty(resolvedType)}"
+                th:text="${resolvedType}"
+              >
+                开源软件
+              </span>
+
+              <span
+                class="badge badge--ownership"
+                th:if="${not #strings.isEmpty(resolvedOwnership)}"
+                th:classappend="${resolvedOwnership == '原创项目' ? ' badge--ownership-original' : ' badge--ownership-fork'}"
+                th:text="${resolvedOwnership}"
+              >
+                原创项目
+              </span>
+
+              <span
+                class="badge badge--status"
+                th:if="${not #strings.isEmpty(resolvedStatus)}"
+                th:classappend="${resolvedStatus == '已发布' ? ' badge--status-released' : (resolvedStatus == '维护中' ? ' badge--status-active' : (resolvedStatus == '开发中' ? ' badge--status-wip' : ' badge--status-archived'))}"
+              >
+                <span class="badge__dot" aria-hidden="true"></span>
+                <span th:text="${resolvedStatus}">维护中</span>
+              </span>
+
+              <span
+                class="badge badge--version"
+                th:if="${not #strings.isEmpty(resolvedVersion) and not #strings.isEmpty(resolvedCover)}"
+                th:text="${resolvedVersion}"
+              >
+                v1.0.0
+              </span>
+            </div>
+
+            <h3 class="project-card__title">
+              <button
+                type="button"
+                class="project-card__main-link project-card__modal-btn"
+                data-project-modal-trigger
+                th:text="${resolvedTitle}"
+              >
+                项目名称
+              </button>
+            </h3>
+
+            <p
+              class="project-card__meta"
+              th:if="${not #strings.isEmpty(resolvedRole) or not #strings.isEmpty(resolvedPeriod)}"
+            >
+              <span th:if="${not #strings.isEmpty(resolvedRole)}" th:text="${resolvedRole}">角色</span>
+              <span
+                th:if="${not #strings.isEmpty(resolvedRole) and not #strings.isEmpty(resolvedPeriod)}"
+                aria-hidden="true"
+              >
+                ·
+              </span>
+              <span th:if="${not #strings.isEmpty(resolvedPeriod)}" th:text="${resolvedPeriod}">周期</span>
+            </p>
+
+            <p
+              class="project-card__summary"
+              th:if="${not #strings.isEmpty(resolvedSummary)}"
+              th:text="${resolvedSummary}"
+            >
+              项目简介摘要
+            </p>
+
+            <ul
+              class="tech-chip-list"
+              aria-label="项目技术栈"
+              th:if="${stackItems != null and #arrays.length(stackItems) gt 0}"
+            >
+              <th:block
+                th:each="rawTech : ${stackItems}"
+                th:with="techName=${#strings.trim(rawTech)}"
+              >
+                <li
+                  class="tech-chip"
+                  th:if="${not #strings.isEmpty(techName)}"
+                  th:text="${techName}"
+                >
+                  TypeScript
+                </li>
+              </th:block>
+            </ul>
+
+            <div class="project-card__footer">
+              <button
+                type="button"
+                class="project-card__detail-trigger"
+                data-project-modal-trigger
+              >
+                <span>查看图文详情</span>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14"></path>
+                  <path d="m12 5 7 7-7 7"></path>
+                </svg>
+              </button>
+
+              <div
+                th:replace="~{modules/project-actions :: project-actions(title=${resolvedTitle}, repoUrl=${resolvedRepo}, demoUrl=${resolvedDemo}, docsUrl=${resolvedDocs}, downloadUrl=${resolvedDownload}, compact=true)}"
+              ></div>
+            </div>
+          </div>
+
+          <!-- 内嵌项目图文区块模板，供详情弹窗安全克隆呈现 -->
+          <template th:if="${hasBlocks}" data-project-blocks>
+            <div class="modal-blocks-list">
+              <th:block th:each="blk : ${item.blocks}">
+                <div
+                  class="modal-block"
+                  th:if="${blk != null and (not #strings.isEmpty(blk.image) or not #strings.isEmpty(blk.text))}"
+                >
+                  <figure
+                    class="modal-block__figure"
+                    th:if="${not #strings.isEmpty(blk.image)}"
+                  >
+                    <img
+                      th:src="${blk.image}"
+                      th:alt="${not #strings.isEmpty(blk.caption) ? blk.caption : resolvedTitle}"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <figcaption
+                      th:if="${not #strings.isEmpty(blk.caption)}"
+                      th:text="${blk.caption}"
+                    ></figcaption>
+                  </figure>
+                  <p
+                    class="modal-block__text"
+                    th:if="${not #strings.isEmpty(blk.text)}"
+                    th:text="${blk.text}"
+                  ></p>
+                </div>
+              </th:block>
+            </div>
+          </template>
+        </article>
+      </th:block>
+    </th:block>
+  </body>
+</html>

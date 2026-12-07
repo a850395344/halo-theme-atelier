@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html
+  lang="zh-CN"
+  xmlns:th="https://www.thymeleaf.org"
+  th:lang="${#locale != null ? #locale.toLanguageTag() : 'zh-CN'}"
+  th:fragment="html(head, content)"
+  th:attr="
+    data-default-theme=${not #strings.isEmpty(theme.config?.appearance?.default_color_mode) ? theme.config.appearance.default_color_mode : 'dark'},
+    data-preset=${not #strings.isEmpty(theme.config?.appearance?.theme_preset) ? theme.config.appearance.theme_preset : 'dark'},
+    data-card-blur=${theme.config?.appearance?.card_blur != false ? 'true' : 'false'},
+    data-click-effect=${theme.config?.appearance?.click_effect != false ? 'true' : 'false'},
+    data-bg-blur=${not #strings.isEmpty(theme.config?.appearance?.bg_blur) ? theme.config.appearance.bg_blur : '12'},
+    data-has-wallpaper=${not #strings.isEmpty(theme.config?.appearance?.bg_image) ? 'true' : 'false'}
+  "
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title
+      th:if="${head == null}"
+      th:text="${site.title + (not #strings.isEmpty(site.subtitle) ? ' - ' + site.subtitle : '')}"
+    >
+      个人主页与软件作品集
+    </title>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var defaultMode = root.getAttribute("data-default-theme") || "dark";
+        var preset = root.getAttribute("data-preset") || "dark";
+        var storedMode = null;
+        try {
+          storedMode = window.localStorage.getItem("zyyo-halo-mode");
+        } catch (e) {
+          storedMode = null;
+        }
+        var mode =
+          storedMode === "light" || storedMode === "dark"
+            ? storedMode
+            : defaultMode;
+        if (mode === "system") {
+          var prefersLight = false;
+          try {
+            prefersLight =
+              window.matchMedia &&
+              window.matchMedia("(prefers-color-scheme: light)").matches;
+          } catch (e) {
+            prefersLight = false;
+          }
+          mode = prefersLight ? "light" : "dark";
+        }
+        if ((preset === "light" || preset === "mint") && !storedMode) {
+          mode = "light";
+        }
+        root.setAttribute("data-theme", mode === "light" ? "light" : "dark");
+        root.setAttribute("data-preset", preset);
+      })();
+    </script>
+    <link rel="stylesheet" href="/styles/main.css" />
+    <script type="module" src="/scripts/main.ts"></script>
+    <th:block th:if="${head != null}">
+      <th:block th:replace="${head}"></th:block>
+    </th:block>
+  </head>
+  <body class="zyyo-body">
+    <a class="skip-link" href="#main-content">跳至主要内容</a>
+
+    <th:block
+      th:with="
+        bgImage=${theme.config?.appearance?.bg_image},
+        blurPx=${not #strings.isEmpty(theme.config?.appearance?.bg_blur) ? theme.config.appearance.bg_blur : '12'}
+      "
+    >
+      <div class="bg-stage" aria-hidden="true">
+        <div
+          th:if="${not #strings.isEmpty(bgImage)}"
+          class="bg-stage__wallpaper"
+          th:style="'background-image: url(\'' + ${bgImage} + '\'); filter: blur(' + ${blurPx} + 'px);'"
+        ></div>
+        <div th:if="${not #strings.isEmpty(bgImage)}" class="bg-stage__scrim"></div>
+      </div>
+    </th:block>
+
+    <div class="zyyo-page zyyo-page--subpage">
+      <main id="main-content" class="zyyo-main" tabindex="-1">
+        <th:block th:if="${content != null}">
+          <th:block th:replace="${content}"></th:block>
+        </th:block>
+      </main>
+
+      <footer th:replace="~{modules/footer :: footer}"></footer>
+    </div>
+  </body>
+</html>

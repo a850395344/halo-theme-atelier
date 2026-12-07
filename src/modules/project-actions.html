@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="https://www.thymeleaf.org">
+  <body>
+    <th:block
+      th:fragment="project-actions(title, repoUrl, demoUrl, docsUrl, downloadUrl, compact)"
+      th:with="
+        safeTitle=${not #strings.isEmpty(title) ? title : '软件项目'},
+        hasDownload=${not #strings.isEmpty(downloadUrl)},
+        hasRepo=${not #strings.isEmpty(repoUrl)}
+      "
+    >
+      <div
+        class="project-actions"
+        th:classappend="${compact == true ? ' project-actions--compact' : ' project-actions--detail'}"
+      >
+        <a
+          th:if="${not #strings.isEmpty(demoUrl)}"
+          class="btn"
+          th:classappend="${compact == true ? ' btn--icon-sm' : ' btn--primary'}"
+          th:href="${demoUrl}"
+          th:target="${#strings.startsWith(demoUrl, 'http://') or #strings.startsWith(demoUrl, 'https://') ? '_blank' : null}"
+          th:rel="${#strings.startsWith(demoUrl, 'http://') or #strings.startsWith(demoUrl, 'https://') ? 'noopener noreferrer' : null}"
+          th:aria-label="${safeTitle + ' - 在线演示'}"
+          title="在线演示"
+        >
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <line x1="10" x2="21" y1="14" y2="3"></line>
+          </svg>
+          <span th:if="${compact != true}">在线演示</span>
+        </a>
+
+        <a
+          th:if="${hasRepo}"
+          class="btn"
+          th:classappend="${compact == true ? ' btn--icon-sm' : ' btn--secondary'}"
+          th:href="${repoUrl}"
+          th:target="${#strings.startsWith(repoUrl, 'http://') or #strings.startsWith(repoUrl, 'https://') ? '_blank' : null}"
+          th:rel="${#strings.startsWith(repoUrl, 'http://') or #strings.startsWith(repoUrl, 'https://') ? 'noopener noreferrer' : null}"
+          th:aria-label="${safeTitle + ' - 源码仓库'}"
+          title="源码仓库"
+        >
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="16 18 22 12 16 6"></polyline>
+            <polyline points="8 6 2 12 8 18"></polyline>
+          </svg>
+          <span th:if="${compact != true}">源码仓库</span>
+        </a>
+
+        <a
+          th:if="${not #strings.isEmpty(docsUrl)}"
+          class="btn"
+          th:classappend="${compact == true ? ' btn--icon-sm' : ' btn--secondary'}"
+          th:href="${docsUrl}"
+          th:target="${#strings.startsWith(docsUrl, 'http://') or #strings.startsWith(docsUrl, 'https://') ? '_blank' : null}"
+          th:rel="${#strings.startsWith(docsUrl, 'http://') or #strings.startsWith(docsUrl, 'https://') ? 'noopener noreferrer' : null}"
+          th:aria-label="${safeTitle + ' - 项目文档'}"
+          title="项目文档"
+        >
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path>
+          </svg>
+          <span th:if="${compact != true}">项目文档</span>
+        </a>
+
+        <!-- 每个项目均展示下载地址图标入口：优先直连下载，否则回退仓库或详情弹窗 -->
+        <a
+          th:if="${hasDownload}"
+          class="btn"
+          th:classappend="${compact == true ? ' btn--icon-sm btn--download-ready' : ' btn--primary'}"
+          th:href="${downloadUrl}"
+          download
+          th:target="${#strings.startsWith(downloadUrl, 'http://') or #strings.startsWith(downloadUrl, 'https://') ? '_blank' : null}"
+          th:rel="${#strings.startsWith(downloadUrl, 'http://') or #strings.startsWith(downloadUrl, 'https://') ? 'noopener noreferrer' : null}"
+          th:aria-label="${safeTitle + ' - 下载安装包'}"
+          title="下载软件包"
+        >
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" x2="12" y1="15" y2="3"></line>
+          </svg>
+          <span th:if="${compact != true}">立即下载</span>
+        </a>
+
+        <a
+          th:if="${not hasDownload and hasRepo}"
+          class="btn"
+          th:classappend="${compact == true ? ' btn--icon-sm btn--download-alt' : ' btn--secondary'}"
+          th:href="${repoUrl}"
+          th:target="${#strings.startsWith(repoUrl, 'http://') or #strings.startsWith(repoUrl, 'https://') ? '_blank' : null}"
+          th:rel="${#strings.startsWith(repoUrl, 'http://') or #strings.startsWith(repoUrl, 'https://') ? 'noopener noreferrer' : null}"
+          th:aria-label="${safeTitle + ' - 前往仓库下载'}"
+          title="前往仓库下载"
+        >
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" x2="12" y1="15" y2="3"></line>
+          </svg>
+          <span th:if="${compact != true}">仓库下载</span>
+        </a>
+
+        <button
+          th:if="${not hasDownload and not hasRepo}"
+          type="button"
+          class="btn"
+          th:classappend="${compact == true ? ' btn--icon-sm btn--download-muted' : ' btn--secondary'}"
+          data-project-modal-trigger
+          th:aria-label="${safeTitle + ' - 查看详情与下载'}"
+          title="查看详情与下载"
+        >
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" x2="12" y1="15" y2="3"></line>
+          </svg>
+          <span th:if="${compact != true}">下载说明</span>
+        </button>
+      </div>
+    </th:block>
+  </body>
+</html>

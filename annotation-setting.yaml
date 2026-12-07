@@ -1,0 +1,115 @@
+apiVersion: v1alpha1
+kind: AnnotationSetting
+metadata:
+  name: theme-vcard-portfolio-singlepage-setting
+spec:
+  targetRef:
+    group: content.halo.run
+    kind: SinglePage
+  formSchema:
+    - $formkit: select
+      name: vcard_project_type
+      label: "项目类型"
+      value: ""
+      options:
+        - label: "不设置（非项目页面请留空）"
+          value: ""
+        - label: "开源软件"
+          value: "开源软件"
+        - label: "桌面应用"
+          value: "桌面应用"
+        - label: "网站"
+          value: "网站"
+        - label: "插件"
+          value: "插件"
+        - label: "工具库"
+          value: "工具库"
+        - label: "其他"
+          value: "其他"
+      help: "可选填软件项目的形态分类；为空时不渲染对应标签。"
+
+    - $formkit: select
+      name: vcard_project_status
+      label: "项目状态"
+      value: ""
+      options:
+        - label: "不设置"
+          value: ""
+        - label: "已发布"
+          value: "已发布"
+        - label: "维护中"
+          value: "维护中"
+        - label: "开发中"
+          value: "开发中"
+        - label: "已归档"
+          value: "已归档"
+      help: "标识项目当前的开发或维护状态；为空时不渲染。"
+
+    - $formkit: select
+      name: vcard_project_ownership
+      label: "项目来源 / 性质"
+      value: ""
+      options:
+        - label: "不设置"
+          value: ""
+        - label: "原创项目"
+          value: "原创项目"
+        - label: "二开项目"
+          value: "二开项目"
+      help: "可选标识该项目为原创项目还是二开项目；为空时不渲染。"
+
+    - $formkit: text
+      name: vcard_project_version
+      label: "版本号（可选）"
+      value: ""
+      placeholder: "例如：v1.2.0"
+      help: "可选填软件当前发布版本号；为空时不渲染。"
+
+    - $formkit: text
+      name: vcard_project_stack
+      label: "技术栈"
+      value: ""
+      placeholder: "例如：Rust, Tauri, TypeScript, Vite"
+      help: "使用英文逗号 , 或中文逗号 ， 分隔多个技术名称；保存为纯字符串。"
+
+    - $formkit: text
+      name: vcard_project_role
+      label: "个人职责或项目角色"
+      value: ""
+      placeholder: "例如：独立设计与开发 / 核心维护者"
+      help: "可选填你在该项目中的角色与主要职责。"
+
+    - $formkit: text
+      name: vcard_project_period
+      label: "开发周期"
+      value: ""
+      placeholder: "例如：2025.02 - 至今"
+      help: "可选填项目起止时间或持续维护周期。"
+
+    - $formkit: text
+      name: vcard_project_repo
+      label: "仓库地址"
+      value: ""
+      placeholder: "https://github.com/..."
+      help: "填写有效链接后将在项目卡片与详情页显示“源码仓库”按钮；留空则隐藏。"
+
+    - $formkit: text
+      name: vcard_project_demo
+      label: "演示地址"
+      value: ""
+      placeholder: "https://..."
+      help: "填写有效链接后将显示“在线演示”按钮；留空则隐藏。"
+
+    - $formkit: text
+      name: vcard_project_docs
+      label: "文档地址"
+      value: ""
+      placeholder: "https://..."
+      help: "填写有效链接后将显示“项目文档”按钮；留空则隐藏。"
+
+    - $formkit: text
+      name: vcard_project_download
+      label: "下载地址"
+      value: ""
+      placeholder: "https://..."
+      help: "填写有效链接后将显示“下载软件”按钮；留空则隐藏。"

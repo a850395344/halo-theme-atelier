@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html
+  lang="zh-CN"
+  xmlns:th="https://www.thymeleaf.org"
+  th:replace="~{modules/layout :: layout(pageTitle=${post.spec.title}, isHome=false, content=~{::content})}"
+>
+  <body>
+    <th:block
+      th:fragment="content"
+      th:with="postCursor=${postFinder.cursor(post.metadata.name)}"
+    >
+      <div class="zyyo-container zyyo-subpage-wrap">
+        <article class="glass-card project-detail-card">
+        <div class="breadcrumb-bar">
+          <a class="back-link" th:href="@{/}">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m12 19-7-7 7-7"></path>
+              <path d="M19 12H5"></path>
+            </svg>
+            <span>返回主页</span>
+          </a>
+        </div>
+
+        <header class="project-detail__header">
+          <div class="project-card__badges">
+            <time
+              class="badge badge--version"
+              th:if="${post.spec.publishTime != null}"
+              th:datetime="${post.spec.publishTime}"
+              th:text="${#temporals.format(post.spec.publishTime, 'yyyy-MM-dd')}"
+            >
+              2026-01-01
+            </time>
+
+            <span
+              class="badge badge--type"
+              th:if="${post.status?.lastModifyTime != null}"
+              th:text="${'更新于 ' + #temporals.format(post.status.lastModifyTime, 'yyyy-MM-dd')}"
+            ></span>
+
+            <th:block th:if="${not #lists.isEmpty(post.categories)}">
+              <th:block th:each="cat : ${post.categories}">
+                <span
+                  class="badge badge--status"
+                  th:if="${cat != null}"
+                  th:text="${cat.spec.displayName}"
+                >
+                  分类
+                </span>
+              </th:block>
+            </th:block>
+          </div>
+
+          <h1 class="project-detail__title" th:text="${post.spec.title}">
+            文章标题
+          </h1>
+        </header>
+
+        <figure
+          class="project-detail__cover"
+          th:if="${not #strings.isEmpty(post.spec.cover)}"
+        >
+          <img
+            th:src="${post.spec.cover}"
+            th:alt="${post.spec.title + ' 配图'}"
+            decoding="async"
+          />
+        </figure>
+
+        <div
+          class="prose"
+          th:if="${post.content != null and not #strings.isEmpty(post.content.content)}"
+          th:utext="${post.content.content}"
+        ></div>
+
+        <div class="pill-tags" aria-label="标签" th:if="${not #lists.isEmpty(post.tags)}" style="margin-top: 1.5rem;">
+          <th:block th:each="tagItem : ${post.tags}">
+            <span
+              class="pill-tag"
+              th:if="${tagItem != null}"
+              th:text="${'#' + tagItem.spec.displayName}"
+            >
+              #标签
+            </span>
+          </th:block>
+        </div>
+
+        <nav
+          class="post-cursor-nav"
+          aria-label="上下篇导航"
+          th:if="${postCursor != null and (postCursor.hasPrevious() or postCursor.hasNext())}"
+          style="margin-top: 1.75rem; display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));"
+        >
+          <a
+            class="glass-card"
+            style="padding: 0.9rem 1rem;"
+            th:if="${postCursor.hasPrevious() and postCursor.previous != null and postCursor.previous.status != null}"
+            th:href="@{${postCursor.previous.status.permalink}}"
+          >
+            <div style="font-size: 0.78rem; color: var(--text-muted);">上一篇</div>
+            <strong th:text="${postCursor.previous.spec.title}">上一篇</strong>
+          </a>
+
+          <a
+            class="glass-card"
+            style="padding: 0.9rem 1rem; text-align: right;"
+            th:if="${postCursor.hasNext() and postCursor.next != null and postCursor.next.status != null}"
+            th:href="@{${postCursor.next.status.permalink}}"
+          >
+            <div style="font-size: 0.78rem; color: var(--text-muted);">下一篇</div>
+            <strong th:text="${postCursor.next.spec.title}">下一篇</strong>
+          </a>
+        </nav>
+
+        <section
+          class="comments-section"
+          aria-label="评论"
+          th:if="${post.spec.allowComment == true and pluginFinder.available('PluginCommentWidget')}"
+        >
+          <h2 class="zyyo-section__title">留言与评论</h2>
+          <halo:comment
+            group="content.halo.run"
+            kind="Post"
+            th:attr="name=${post.metadata.name}"
+            colorScheme="document.documentElement.getAttribute('data-theme')"
+          ></halo:comment>
+        </section>
+      </article>
+      </div>
+    </th:block>
+  </body>
+</html>

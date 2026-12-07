@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html
+  lang="zh-CN"
+  xmlns:th="https://www.thymeleaf.org"
+  th:replace="~{modules/layout :: layout(pageTitle=${singlePage.spec.title}, isHome=false, content=~{::content})}"
+>
+  <body>
+    <th:block th:fragment="content">
+      <div class="zyyo-container zyyo-subpage-wrap">
+        <article class="glass-card project-detail-card">
+        <div class="breadcrumb-bar">
+          <a class="back-link" th:href="@{/}">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m12 19-7-7 7-7"></path>
+              <path d="M19 12H5"></path>
+            </svg>
+            <span>返回主页</span>
+          </a>
+        </div>
+
+        <header class="project-detail__header">
+          <h1 class="project-detail__title" th:text="${singlePage.spec.title}">
+            独立页面标题
+          </h1>
+        </header>
+
+        <figure
+          class="project-detail__cover"
+          th:if="${not #strings.isEmpty(singlePage.spec.cover)}"
+        >
+          <img
+            th:src="${singlePage.spec.cover}"
+            th:alt="${singlePage.spec.title}"
+            decoding="async"
+          />
+        </figure>
+
+        <div
+          class="prose"
+          th:if="${singlePage.content != null and not #strings.isEmpty(singlePage.content.content)}"
+          th:utext="${singlePage.content.content}"
+        ></div>
+
+        <section
+          class="comments-section"
+          aria-label="页面评论"
+          th:if="${singlePage.spec.allowComment == true and pluginFinder.available('PluginCommentWidget')}"
+        >
+          <h2 class="zyyo-section__title">留言与评论</h2>
+          <halo:comment
+            group="content.halo.run"
+            kind="SinglePage"
+            th:attr="name=${singlePage.metadata.name}"
+            colorScheme="document.documentElement.getAttribute('data-theme')"
+          ></halo:comment>
+        </section>
+      </article>
+      </div>
+    </th:block>
+  </body>
+</html>

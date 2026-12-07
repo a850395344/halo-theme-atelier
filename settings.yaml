@@ -1,0 +1,635 @@
+apiVersion: v1alpha1
+kind: Setting
+metadata:
+  name: theme-vcard-portfolio-setting
+spec:
+  forms:
+    - group: profile
+      label: "个人资料与欢迎语"
+      formSchema:
+        - $formkit: attachment
+          name: avatar
+          label: "个人头像（可选）"
+          value: ""
+          width: "6rem"
+          aspectRatio: "1/1"
+          accepts:
+            - "image/*"
+          help: "留空时自动读取 Halo 基本设置中的站点 Logo，均未设置时显示首字徽标。"
+
+        - $formkit: text
+          name: display_name
+          label: "主页展示名称"
+          value: ""
+          placeholder: "留空时自动读取 Halo 站点标题"
+
+        - $formkit: text
+          name: role_title
+          label: "职业头衔 / 副签名"
+          value: "软件开发者"
+          placeholder: "例如：独立开发者 / 全栈工程师"
+
+        - $formkit: textarea
+          name: bio
+          label: "左侧个人简介"
+          rows: 3
+          value: ""
+          placeholder: "留空时自动读取 Halo 站点副标题"
+
+        - $formkit: text
+          name: location
+          label: "所在地 / 状态标签"
+          value: ""
+          placeholder: "例如：中国 · 在线中"
+
+        - $formkit: text
+          name: since_year
+          label: "建站起始年份（可选）"
+          value: ""
+          placeholder: "例如：2024"
+
+        - $formkit: array
+          name: tags
+          label: "左侧个性标签列表"
+          value: []
+          addLabel: "添加个人标签"
+          itemLabels:
+            - type: text
+              label: $value.label
+          children:
+            - $formkit: text
+              name: label
+              label: "标签文字"
+              placeholder: "例如：开源爱好者 / TypeScript / 效率工具"
+
+        - $formkit: text
+          name: welcome_prefix
+          label: "右侧欢迎主标题前缀"
+          value: "Hello, I'm"
+
+        - $formkit: text
+          name: welcome_highlight
+          label: "欢迎主标题高亮词（留空用站点名称）"
+          value: ""
+
+        - $formkit: text
+          name: welcome_suffix
+          label: "欢迎主标题后缀（可选）"
+          value: ""
+
+        - $formkit: textarea
+          name: welcome_subtitle
+          label: "欢迎区个性签名 / 描述"
+          rows: 2
+          value: "专注于构建简洁实用的软件工具、开源工程与个人服务。"
+
+        - $formkit: checkbox
+          name: show_greeting_badge
+          label: "显示分时段问候与实时时间徽章"
+          value: true
+
+    - group: social
+      label: "社交与联系方式"
+      formSchema:
+        - $formkit: array
+          name: links
+          label: "社交图标链接列表"
+          value: []
+          addLabel: "添加社交入口"
+          itemLabels:
+            - type: text
+              label: $value.label
+          children:
+            - $formkit: text
+              name: label
+              label: "平台名称"
+              placeholder: "例如：GitHub / 邮箱 / Bilibili"
+            - $formkit: text
+              name: url
+              label: "跳转链接"
+              placeholder: "https://... 或 mailto:..."
+            - $formkit: select
+              name: icon
+              label: "图标类型"
+              value: "link"
+              options:
+                - label: "通用链接"
+                  value: "link"
+                - label: "GitHub"
+                  value: "github"
+                - label: "Gitee"
+                  value: "gitee"
+                - label: "邮箱"
+                  value: "email"
+                - label: "个人网站"
+                  value: "globe"
+                - label: "即时通讯 / 社交"
+                  value: "chat"
+                - label: "开源 / 代码"
+                  value: "code"
+
+    - group: sites
+      label: "站点导航分类与卡片"
+      formSchema:
+        - $formkit: array
+          name: categories
+          label: "导航分类列表"
+          value:
+            - name: "常用站点"
+              description: "日常维护的服务、主页与工具入口"
+          addLabel: "添加导航分类"
+          itemLabels:
+            - type: text
+              label: $value.name
+          children:
+            - $formkit: text
+              name: name
+              label: "分类名称"
+              placeholder: "例如：常用站点 / 在线服务"
+            - $formkit: text
+              name: description
+              label: "分类简述（可选）"
+
+        - $formkit: array
+          name: items
+          label: "站点导航卡片列表"
+          value: []
+          addLabel: "添加站点卡片"
+          itemLabels:
+            - type: text
+              label: $value.title
+          help: "建议使用左侧「外观 -> 主页管理」专属可视化控制台管理站点与分类，支持所见即所得排序与图标选择。"
+          children:
+            - $formkit: text
+              name: title
+              label: "站点名称"
+            - $formkit: text
+              name: category
+              label: "所属分类名称"
+              value: "常用站点"
+            - $formkit: text
+              name: description
+              label: "一句话描述"
+            - $formkit: text
+              name: url
+              label: "跳转地址"
+              placeholder: "https://..."
+            - $formkit: select
+              name: icon
+              label: "内置图标"
+              value: "globe"
+              options:
+                - label: "网站地球"
+                  value: "globe"
+                - label: "代码终端"
+                  value: "terminal"
+                - label: "文档笔记"
+                  value: "book"
+                - label: "云盘服务"
+                  value: "cloud"
+                - label: "工具箱"
+                  value: "wrench"
+                - label: "应用网格"
+                  value: "grid"
+                - label: "开源代码"
+                  value: "code"
+                - label: "下载资源"
+                  value: "download"
+            - $formkit: text
+              name: icon_url
+              label: "自定义图标图片地址（可选）"
+              value: ""
+            - $formkit: checkbox
+              name: new_tab
+              label: "在新窗口打开"
+              value: true
+
+    - group: projects
+      label: "软件作品集"
+      formSchema:
+        - $formkit: array
+          name: items
+          label: "软件项目列表"
+          value: []
+          addLabel: "新建软件项目"
+          itemLabels:
+            - type: text
+              label: $value.title
+          children:
+            - $formkit: text
+              name: title
+              label: "项目名称"
+            - $formkit: checkbox
+              name: visible
+              label: "在主页展示"
+              value: true
+            - $formkit: attachment
+              name: cover
+              label: "项目封面或图标（可选）"
+              value: ""
+              accepts:
+                - "image/*"
+            - $formkit: textarea
+              name: summary
+              label: "一句话简介"
+              rows: 2
+            - $formkit: select
+              name: type
+              label: "项目类型"
+              value: "开源软件"
+              options:
+                - label: "不显示"
+                  value: ""
+                - label: "开源软件"
+                  value: "开源软件"
+                - label: "桌面应用"
+                  value: "桌面应用"
+                - label: "网站"
+                  value: "网站"
+                - label: "插件"
+                  value: "插件"
+                - label: "工具库"
+                  value: "工具库"
+                - label: "其他"
+                  value: "其他"
+            - $formkit: select
+              name: ownership
+              label: "项目来源 / 性质"
+              value: ""
+              options:
+                - label: "不显示"
+                  value: ""
+                - label: "原创项目"
+                  value: "原创项目"
+                - label: "二开项目"
+                  value: "二开项目"
+            - $formkit: select
+              name: status
+              label: "项目状态"
+              value: "维护中"
+              options:
+                - label: "不显示"
+                  value: ""
+                - label: "已发布"
+                  value: "已发布"
+                - label: "维护中"
+                  value: "维护中"
+                - label: "开发中"
+                  value: "开发中"
+                - label: "已归档"
+                  value: "已归档"
+            - $formkit: text
+              name: version
+              label: "版本号（可选）"
+            - $formkit: text
+              name: stack
+              label: "技术栈（逗号分隔）"
+            - $formkit: text
+              name: role
+              label: "职责角色（可选）"
+            - $formkit: text
+              name: period
+              label: "开发周期（可选）"
+            - $formkit: text
+              name: repo_url
+              label: "源码仓库地址"
+            - $formkit: text
+              name: demo_url
+              label: "在线演示地址"
+            - $formkit: text
+              name: docs_url
+              label: "项目文档地址"
+            - $formkit: text
+              name: download_url
+              label: "软件下载地址"
+            - $formkit: text
+              name: slug
+              label: "二级详情页标识（自动生成，可微调）"
+              value: ""
+            - $formkit: textarea
+              name: description
+              label: "项目详细介绍（点击卡片弹窗查看）"
+              rows: 4
+            - $formkit: array
+              name: blocks
+              label: "详情图文混排区块"
+              value: []
+              addLabel: "添加图文区块"
+              children:
+                - $formkit: attachment
+                  name: image
+                  label: "截图或配图（可选）"
+                  value: ""
+                  accepts:
+                    - "image/*"
+                - $formkit: text
+                  name: caption
+                  label: "图片说明（可选）"
+                  value: ""
+                - $formkit: textarea
+                  name: text
+                  label: "文字说明（可选）"
+                  rows: 3
+                  value: ""
+            - $formkit: singlePageSelect
+              name: page_name
+              label: "关联 Halo 二级独立页面（可在主页管理一键生成）"
+              value: ""
+
+    - group: skills
+      label: "技能栈配置"
+      formSchema:
+        - $formkit: array
+          name: items
+          label: "技能分组列表"
+          value: []
+          addLabel: "添加技能组"
+          itemLabels:
+            - type: text
+              label: $value.category
+          children:
+            - $formkit: text
+              name: category
+              label: "分组名称"
+              placeholder: "例如：前端与界面 / 后端与架构 / 工程工具"
+            - $formkit: text
+              name: tags
+              label: "技能项（逗号分隔）"
+              placeholder: "例如：TypeScript, Vue 3, Rust, Docker"
+
+    - group: timeline
+      label: "个人履历与里程碑"
+      formSchema:
+        - $formkit: textarea
+          name: intro
+          label: "履历导语 / 背景概述（可选）"
+          rows: 3
+          value: ""
+          placeholder: "简述你的技术积累、专注行业或主要交付方向..."
+
+        - $formkit: array
+          name: items
+          label: "里程碑节点列表"
+          value: []
+          addLabel: "添加里程碑节点"
+          itemLabels:
+            - type: text
+              label: $value.title
+          children:
+            - $formkit: text
+              name: period
+              label: "时间 / 阶段"
+              placeholder: "例如：2024 - 至今"
+            - $formkit: text
+              name: title
+              label: "里程碑标题"
+              placeholder: "例如：构建工程数字化与效率桌面工具套件"
+            - $formkit: text
+              name: org
+              label: "所属角色 / 团队（可选）"
+              placeholder: "例如：独立开发者 / 工程自动化"
+            - $formkit: textarea
+              name: description
+              label: "主要成果或工作说明"
+              rows: 3
+              value: ""
+            - $formkit: text
+              name: tags
+              label: "关键词标签（逗号分隔，可选）"
+              placeholder: "例如：MBOM, CAD 自动化, Python"
+            - $formkit: checkbox
+              name: highlight
+              label: "作为关键节点高亮展示"
+              value: false
+
+    - group: contact
+      label: "联系与技术支持"
+      formSchema:
+        - $formkit: text
+          name: headline
+          label: "邀约主标语（可选）"
+          value: "欢迎咨询软件试用、技术交流与定制合作"
+        - $formkit: text
+          name: status_text
+          label: "当前响应 / 接单状态标签"
+          value: "工作日在线 · 欢迎交流"
+        - $formkit: textarea
+          name: description
+          label: "合作与技术支持说明（可选）"
+          rows: 2
+          value: ""
+          placeholder: "例如：支持桌面效率工具定制、Bug 反馈定位及企业内部流程集成咨询。"
+        - $formkit: text
+          name: services
+          label: "支持 / 承接方向标签（逗号分隔，可选）"
+          value: ""
+          placeholder: "例如：软件试用支持, 工具定制开发, 技术咨询"
+        - $formkit: text
+          name: email
+          label: "联系邮箱"
+          value: ""
+          placeholder: "name@example.com"
+        - $formkit: text
+          name: wechat_id
+          label: "微信号（支持前台一键复制）"
+          value: ""
+          placeholder: "请输入微信号"
+        - $formkit: text
+          name: qq_number
+          label: "QQ 号 / 交流群号（可选，支持一键复制）"
+          value: ""
+        - $formkit: attachment
+          name: qr_image
+          label: "主二维码图片（微信 / 交流群）"
+          value: ""
+          width: "8rem"
+          aspectRatio: "1/1"
+          accepts:
+            - "image/*"
+        - $formkit: text
+          name: qr_caption
+          label: "主二维码说明文字"
+          value: "微信扫码联系 / 技术支持"
+        - $formkit: attachment
+          name: qr_secondary_image
+          label: "第二个二维码图片（可选，如 QQ 群 / 公众号）"
+          value: ""
+          width: "8rem"
+          aspectRatio: "1/1"
+          accepts:
+            - "image/*"
+        - $formkit: text
+          name: qr_secondary_caption
+          label: "第二个二维码说明文字"
+          value: "更新通知与交流群"
+
+    - group: appearance
+      label: "主题皮肤、壁纸与模块开关"
+      formSchema:
+        - $formkit: select
+          name: theme_preset
+          label: "主题预设风格"
+          value: "dark"
+          options:
+            - label: "暗夜深邃（Dark）"
+              value: "dark"
+            - label: "极简留白（Light）"
+              value: "light"
+            - label: "深空星云（Nebula）"
+              value: "nebula"
+            - label: "薄荷清透（Mint）"
+              value: "mint"
+            - label: "暖暮琥珀（Dusk）"
+              value: "dusk"
+
+        - $formkit: select
+          name: default_color_mode
+          label: "默认日夜模式"
+          value: "dark"
+          options:
+            - label: "深色模式"
+              value: "dark"
+            - label: "浅色模式"
+              value: "light"
+            - label: "跟随系统"
+              value: "system"
+
+        - $formkit: select
+          name: bg_type
+          label: "背景类型"
+          value: "gradient"
+          options:
+            - label: "纯色 / 柔和氛围渐变"
+              value: "gradient"
+            - label: "自定义背景壁纸"
+              value: "image"
+
+        - $formkit: attachment
+          name: bg_image
+          label: "自定义背景壁纸图片"
+          value: ""
+          width: "10rem"
+          aspectRatio: "16/9"
+          accepts:
+            - "image/*"
+
+        - $formkit: select
+          name: bg_blur
+          label: "背景整体模糊度"
+          value: "12"
+          options:
+            - label: "无模糊 (0px)"
+              value: "0"
+            - label: "轻度模糊 (6px)"
+              value: "6"
+            - label: "标准模糊 (12px)"
+              value: "12"
+            - label: "深度磨砂 (20px)"
+              value: "20"
+
+        - $formkit: attachment
+          name: hero_bg
+          label: "首屏背景图（留空使用内置暗房谐波图）"
+          value: ""
+          width: "10rem"
+          aspectRatio: "16/9"
+          accepts:
+            - "image/*"
+
+        - $formkit: attachment
+          name: portal_bg
+          label: "站点导航分栏配图（留空使用内置棱镜图）"
+          value: ""
+          width: "10rem"
+          aspectRatio: "4/3"
+          accepts:
+            - "image/*"
+
+        - $formkit: attachment
+          name: footer_bg
+          label: "页脚氛围背景图（留空使用内置干涉波纹图）"
+          value: ""
+          width: "10rem"
+          aspectRatio: "16/9"
+          accepts:
+            - "image/*"
+
+        - $formkit: checkbox
+          name: card_blur
+          label: "启用卡片毛玻璃半透明效果"
+          value: true
+
+        - $formkit: checkbox
+          name: click_effect
+          label: "启用点击柔和波纹微交互（遵循减少动画设置）"
+          value: true
+
+        - $formkit: checkbox
+          name: show_sites
+          label: "显示站点导航分类区块"
+          value: true
+
+        - $formkit: checkbox
+          name: show_portal_art
+          label: "显示站点导航右侧配图"
+          value: false
+
+        - $formkit: checkbox
+          name: show_projects
+          label: "显示软件作品集区块"
+          value: true
+
+        - $formkit: checkbox
+          name: show_skills
+          label: "显示技能标签区块"
+          value: true
+
+        - $formkit: checkbox
+          name: show_timeline
+          label: "显示个人履历与里程碑区块"
+          value: true
+
+        - $formkit: checkbox
+          name: show_contact
+          label: "显示联系与技术支持区块"
+          value: true
+
+        - $formkit: text
+          name: sites_title
+          label: "站点区块标题"
+          value: "常用站点与引导"
+
+        - $formkit: text
+          name: projects_title
+          label: "作品集区块标题"
+          value: "软件作品与项目"
+
+        - $formkit: text
+          name: skills_title
+          label: "技能区块标题"
+          value: "技术栈与工具"
+
+        - $formkit: text
+          name: timeline_title
+          label: "履历区块标题"
+          value: "开发历程与里程碑"
+
+        - $formkit: text
+          name: contact_title
+          label: "联系支持区块标题"
+          value: "联系与技术支持"
+
+        - $formkit: text
+          name: icp
+          label: "ICP 备案号（可选）"
+          value: ""
+
+        - $formkit: text
+          name: police_icp
+          label: "公安备案号（可选）"
+          value: ""
+
+        - $formkit: text
+          name: footer_note
+          label: "页脚附加文案（可选）"
+          value: ""

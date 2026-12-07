@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html
+  lang="zh-CN"
+  xmlns:th="https://www.thymeleaf.org"
+  th:replace="~{modules/layout :: layout(pageTitle=${singlePage.spec.title}, isHome=false, content=~{::content})}"
+>
+  <body>
+    <th:block
+      th:fragment="content"
+      th:with="
+        projectType=${#annotations.get(singlePage, 'vcard_project_type')},
+        projectOwnership=${#annotations.get(singlePage, 'vcard_project_ownership')},
+        projectStatus=${#annotations.get(singlePage, 'vcard_project_status')},
+        projectVersion=${#annotations.get(singlePage, 'vcard_project_version')},
+        stackRaw=${#annotations.get(singlePage, 'vcard_project_stack')},
+        projectRole=${#annotations.get(singlePage, 'vcard_project_role')},
+        projectPeriod=${#annotations.get(singlePage, 'vcard_project_period')},
+        normalizedStack=${not #strings.isEmpty(stackRaw) ? #strings.replace(stackRaw, '，', ',') : ''},
+        stackItems=${not #strings.isEmpty(normalizedStack) ? #strings.arraySplit(normalizedStack, ',') : null},
+        hasProjectMeta=${not #strings.isEmpty(projectType) or not #strings.isEmpty(projectOwnership) or not #strings.isEmpty(projectStatus) or not #strings.isEmpty(projectVersion) or not #strings.isEmpty(projectRole) or not #strings.isEmpty(projectPeriod) or (stackItems != null and #arrays.length(stackItems) gt 0)},
+        bodyHtml=${(singlePage.content != null and not #strings.isEmpty(singlePage.content.content)) ? singlePage.content.content : singlePageFinder.content(singlePage.metadata.name)?.content}
+      "
+    >
+      <div class="zyyo-container zyyo-subpage-wrap">
+        <article class="glass-card project-detail-card">
+        <div class="breadcrumb-bar">
+          <a class="back-link" th:href="@{/#section-projects}">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m12 19-7-7 7-7"></path>
+              <path d="M19 12H5"></path>
+            </svg>
+            <span>返回主页</span>
+          </a>
+        </div>
+
+        <header class="project-detail__header">
+          <div
+            class="project-card__badges"
+            th:if="${not #strings.isEmpty(projectType) or not #strings.isEmpty(projectOwnership) or not #strings.isEmpty(projectStatus) or not #strings.isEmpty(projectVersion)}"
+          >
+            <span class="badge badge--type" th:if="${not #strings.isEmpty(projectType)}" th:text="${projectType}">开源软件</span>
+            <span
+              class="badge badge--ownership"
+              th:if="${not #strings.isEmpty(projectOwnership)}"
+              th:classappend="${projectOwnership == '原创项目' ? ' badge--ownership-original' : ' badge--ownership-fork'}"
+              th:text="${projectOwnership}"
+            >原创项目</span>
+            <span
+              class="badge badge--status"
+              th:if="${not #strings.isEmpty(projectStatus)}"
+              th:classappend="${projectStatus == '已发布' ? ' badge--status-released' : (projectStatus == '维护中' ? ' badge--status-active' : (projectStatus == '开发中' ? ' badge--status-wip' : ' badge--status-archived'))}"
+            >
+              <span class="badge__dot" aria-hidden="true"></span>
+              <span th:text="${projectStatus}">维护中</span>
+            </span>
+            <span class="badge badge--version" th:if="${not #strings.isEmpty(projectVersion)}" th:text="${projectVersion}">v1.0.0</span>
+          </div>
+
+          <h1 class="project-detail__title" th:text="${singlePage.spec.title}">软件项目名称</h1>
+
+          <p
+            class="project-detail__lead"
+            th:if="${singlePage.spec?.excerpt?.autoGenerate == false and not #strings.isEmpty(singlePage.status?.excerpt)}"
+            th:text="${singlePage.status.excerpt}"
+          ></p>
+
+          <div
+            th:replace="~{modules/project-actions :: project-actions(
+              title=${singlePage.spec.title},
+              repoUrl=${#annotations.get(singlePage, 'vcard_project_repo')},
+              demoUrl=${#annotations.get(singlePage, 'vcard_project_demo')},
+              docsUrl=${#annotations.get(singlePage, 'vcard_project_docs')},
+              downloadUrl=${#annotations.get(singlePage, 'vcard_project_download')},
+              compact=false
+            )}"
+          ></div>
+        </header>
+
+        <section class="project-meta-panel" aria-label="项目档案信息" th:if="${hasProjectMeta}">
+          <dl class="project-meta-grid">
+            <div class="project-meta-grid__item" th:if="${not #strings.isEmpty(projectType)}"><dt>项目类型</dt><dd th:text="${projectType}"></dd></div>
+            <div class="project-meta-grid__item" th:if="${not #strings.isEmpty(projectOwnership)}"><dt>开发性质</dt><dd th:text="${projectOwnership}"></dd></div>
+            <div class="project-meta-grid__item" th:if="${not #strings.isEmpty(projectStatus)}"><dt>项目状态</dt><dd th:text="${projectStatus}"></dd></div>
+            <div class="project-meta-grid__item" th:if="${not #strings.isEmpty(projectVersion)}"><dt>当前版本</dt><dd th:text="${projectVersion}"></dd></div>
+            <div class="project-meta-grid__item" th:if="${not #strings.isEmpty(projectRole)}"><dt>职责角色</dt><dd th:text="${projectRole}"></dd></div>
+            <div class="project-meta-grid__item" th:if="${not #strings.isEmpty(projectPeriod)}"><dt>开发周期</dt><dd th:text="${projectPeriod}"></dd></div>
+          </dl>
+
+          <div class="project-meta-panel__stack" th:if="${stackItems != null and #arrays.length(stackItems) gt 0}">
+            <span class="project-meta-panel__label">技术栈</span>
+            <ul class="tech-chip-list">
+              <th:block th:each="rawTech : ${stackItems}" th:with="techName=${#strings.trim(rawTech)}">
+                <li class="tech-chip" th:if="${not #strings.isEmpty(techName)}" th:text="${techName}"></li>
+              </th:block>
+            </ul>
+          </div>
+        </section>
+
+        <figure class="project-cover-stage" th:if="${not #strings.isEmpty(singlePage.spec.cover)}">
+          <img th:src="${singlePage.spec.cover}" th:alt="${singlePage.spec.title + ' 界面预览图'}" class="project-cover-stage__img" data-lightbox-img decoding="async" />
+        </figure>
+
+        <div class="prose" data-prose-content th:if="${not #strings.isEmpty(bodyHtml)}" th:utext="${bodyHtml}"></div>
+
+        <section
+          class="comments-section"
+          aria-label="项目讨论与反馈"
+          th:if="${singlePage.spec.allowComment == true and pluginFinder.available('PluginCommentWidget')}"
+        >
+          <h2 class="zyyo-section__title">讨论与反馈</h2>
+          <halo:comment group="content.halo.run" kind="SinglePage" th:attr="name=${singlePage.metadata.name}" colorScheme="document.documentElement.getAttribute('data-theme')"></halo:comment>
+        </section>
+      </article>
+      </div>
+    </th:block>
+  </body>
+</html>

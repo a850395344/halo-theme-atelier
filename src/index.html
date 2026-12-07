@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html
+  lang="zh-CN"
+  xmlns:th="https://www.thymeleaf.org"
+  th:replace="~{modules/layout :: layout(pageTitle='', isHome=true, content=~{::content})}"
+>
+  <body>
+    <th:block
+      th:fragment="content"
+      th:with="
+        avatarUrl=${not #strings.isEmpty(theme.config?.profile?.avatar) ? theme.config.profile.avatar : site.logo},
+        cardName=${not #strings.isEmpty(theme.config?.profile?.display_name) ? theme.config.profile.display_name : site.title},
+        roleTitle=${theme.config?.profile?.role_title},
+        bioText=${theme.config?.profile?.bio},
+        location=${theme.config?.profile?.location},
+        sinceYear=${theme.config?.profile?.since_year},
+        personalTags=${theme.config?.profile?.tags},
+        socialLinks=${theme.config?.social?.links},
+        welcomePrefix=${theme.config?.profile?.welcome_prefix},
+        welcomeHighlight=${not #strings.isEmpty(theme.config?.profile?.welcome_highlight) ? theme.config.profile.welcome_highlight : cardName},
+        welcomeSuffix=${theme.config?.profile?.welcome_suffix},
+        welcomeSubtitle=${not #strings.isEmpty(theme.config?.profile?.welcome_subtitle) ? theme.config.profile.welcome_subtitle : site.subtitle},
+        showGreeting=${theme.config?.profile?.show_greeting_badge != false},
+        showSites=${theme.config?.appearance?.show_sites != false},
+        showPortalArt=${theme.config?.appearance?.show_portal_art == true},
+        showProjects=${theme.config?.appearance?.show_projects != false},
+        showSkills=${theme.config?.appearance?.show_skills != false},
+        showTimeline=${theme.config?.appearance?.show_timeline != false},
+        showContact=${theme.config?.appearance?.show_contact != false},
+        sitesTitle=${not #strings.isEmpty(theme.config?.appearance?.sites_title) ? theme.config.appearance.sites_title : '常用站点与引导'},
+        projectsTitle=${not #strings.isEmpty(theme.config?.appearance?.projects_title) ? theme.config.appearance.projects_title : '软件作品与项目'},
+        skillsTitle=${not #strings.isEmpty(theme.config?.appearance?.skills_title) ? theme.config.appearance.skills_title : '技术栈与工具'},
+        timelineTitle=${not #strings.isEmpty(theme.config?.appearance?.timeline_title) ? theme.config.appearance.timeline_title : '开发历程与里程碑'},
+        contactTitle=${not #strings.isEmpty(theme.config?.appearance?.contact_title) ? theme.config.appearance.contact_title : '联系与技术支持'},
+        customHeroBg=${theme.config?.appearance?.hero_bg},
+        customPortalBg=${theme.config?.appearance?.portal_bg},
+        hasGlobalWallpaper=${not #strings.isEmpty(theme.config?.appearance?.bg_image)},
+        siteCategories=${theme.config?.sites?.categories},
+        siteItems=${theme.config?.sites?.items},
+        projectItems=${theme.config?.projects?.items},
+        skillItems=${theme.config?.skills?.items},
+        hasSiteItems=${not #lists.isEmpty(siteItems)},
+        hasProjectItems=${not #lists.isEmpty(projectItems)},
+        hasVisibleSkills=${showSkills == true and not #lists.isEmpty(skillItems)},
+        hasAnySection=${showSites == true or showProjects == true or hasVisibleSkills == true or showTimeline == true or showContact == true}
+      "
+    >
+      <!-- 1. H6 全出血暗房琥珀谐波首屏 -->
+      <section class="hero-stage" aria-labelledby="hero-heading">
+        <div
+          class="hero-stage__backdrop"
+          aria-hidden="true"
+          data-hero-parallax
+          th:if="${not hasGlobalWallpaper or not #strings.isEmpty(customHeroBg)}"
+        >
+          <img
+            th:if="${#strings.isEmpty(customHeroBg)}"
+            src="/assets/hero-lissajous.webp"
+            alt=""
+            class="hero-stage__artwork"
+            loading="eager"
+            decoding="async"
+          />
+          <img
+            th:if="${not #strings.isEmpty(customHeroBg)}"
+            th:src="${customHeroBg}"
+            alt=""
+            class="hero-stage__artwork hero-stage__artwork--custom"
+            loading="eager"
+            decoding="async"
+          />
+          <div class="hero-stage__vignette"></div>
+        </div>
+
+        <div class="zyyo-container hero-stage__grid">
+          <div class="hero-stage__content">
+            <div class="hero-identity-row">
+              <div class="hero-avatar" th:if="${not #strings.isEmpty(avatarUrl)}">
+                <img
+                  th:src="${avatarUrl}"
+                  th:alt="${cardName}"
+                  width="48"
+                  height="48"
+                  decoding="async"
+                />
+              </div>
+
+              <p class="hero-eyebrow" th:if="${showGreeting == true}">
+                <span class="hero-eyebrow__dot" aria-hidden="true"></span>
+                <span data-greeting-text>欢迎访问个人主页</span>
+                <span class="hero-eyebrow__sep" th:if="${not #strings.isEmpty(roleTitle)}">·</span>
+                <span th:if="${not #strings.isEmpty(roleTitle)}" th:text="${roleTitle}">软件开发者</span>
+                <th:block th:if="${not #strings.isEmpty(location)}">
+                  <span class="hero-eyebrow__sep">·</span>
+                  <span th:text="${location}">CN</span>
+                </th:block>
+              </p>
+            </div>
+
+            <h1 id="hero-heading" class="hero-headline">
+              <span
+                class="hero-headline__line"
+                th:if="${not #strings.isEmpty(welcomePrefix)}"
+                th:text="${welcomePrefix + ' '}"
+              >Hello, I'm</span>
+              <span class="hero-headline__line hero-headline__accent" th:text="${welcomeHighlight}">Dream</span>
+              <span
+                class="hero-headline__line"
+                th:if="${not #strings.isEmpty(welcomeSuffix)}"
+                th:text="${' ' + welcomeSuffix}"
+              ></span>
+            </h1>
+
+            <p
+              class="hero-subline"
+              th:if="${not #strings.isEmpty(welcomeSubtitle)}"
+              th:text="${welcomeSubtitle}"
+            >
+              专注于构建简洁实用的软件工具、开源工程与个人服务。
+            </p>
+
+            <p
+              class="hero-bio-note"
+              th:if="${not #strings.isEmpty(bioText)}"
+              th:text="${bioText}"
+            ></p>
+
+            <div class="hero-actions" th:if="${hasAnySection == true}">
+              <a
+                th:if="${showProjects == true}"
+                class="btn btn--primary"
+                href="#section-projects"
+              >
+                <span>探索软件作品</span>
+                <span aria-hidden="true">↓</span>
+              </a>
+              <a
+                th:if="${showProjects != true and showSites == true}"
+                class="btn btn--primary"
+                href="#section-sites"
+              >
+                <span>常用站点导览</span>
+                <span aria-hidden="true">↓</span>
+              </a>
+              <a
+                th:if="${showProjects != true and showSites != true and hasVisibleSkills == true}"
+                class="btn btn--primary"
+                href="#section-skills"
+              >
+                <span>技术栈与工具</span>
+                <span aria-hidden="true">↓</span>
+              </a>
+              <a
+                th:if="${showProjects != true and showSites != true and hasVisibleSkills != true and showTimeline == true}"
+                class="btn btn--primary"
+                href="#section-timeline"
+              >
+                <span>开发历程与里程碑</span>
+                <span aria-hidden="true">↓</span>
+              </a>
+              <a
+                th:if="${showProjects != true and showSites != true and hasVisibleSkills != true and showTimeline != true and showContact == true}"
+                class="btn btn--primary"
+                href="#section-contact"
+              >
+                <span>联系与技术支持</span>
+                <span aria-hidden="true">↓</span>
+              </a>
+
+              <a
+                th:if="${showProjects == true and showSites == true}"
+                class="btn btn--ghost"
+                href="#section-sites"
+              >
+                <span>常用站点导览</span>
+              </a>
+              <a
+                th:if="${showContact == true and (showProjects == true or showSites == true or hasVisibleSkills == true or showTimeline == true)}"
+                class="btn btn--ghost"
+                href="#section-contact"
+              >
+                <span>联系与支持</span>
+              </a>
+            </div>
+
+            <div
+              class="hero-meta-strip"
+              th:if="${not #lists.isEmpty(socialLinks) or not #lists.isEmpty(personalTags)}"
+            >
+              <ul
+                class="hero-socials"
+                aria-label="社交与联系方式"
+                th:if="${not #lists.isEmpty(socialLinks)}"
+              >
+                <th:block th:each="s : ${socialLinks}">
+                  <li th:if="${s != null and not #strings.isEmpty(s.label) and not #strings.isEmpty(s.url)}">
+                    <a
+                      class="hero-social-pill"
+                      th:href="${s.url}"
+                      th:target="${#strings.startsWith(s.url, 'http://') or #strings.startsWith(s.url, 'https://') ? '_blank' : null}"
+                      th:rel="${#strings.startsWith(s.url, 'http://') or #strings.startsWith(s.url, 'https://') ? 'noopener noreferrer' : null}"
+                      th:aria-label="${s.label}"
+                      th:title="${s.label}"
+                    >
+                      <th:block
+                        th:replace="~{modules/site-icon :: icon(name=${s.icon}, fallbackText=${s.label})}"
+                      ></th:block>
+                      <span th:text="${s.label}">GitHub</span>
+                    </a>
+                  </li>
+                </th:block>
+              </ul>
+
+              <ul
+                class="hero-tags"
+                aria-label="个人标签"
+                th:if="${not #lists.isEmpty(personalTags)}"
+              >
+                <th:block th:each="t : ${personalTags}">
+                  <li
+                    class="hero-tag"
+                    th:if="${t != null and not #strings.isEmpty(t.label)}"
+                    th:text="${t.label}"
+                  >标签</li>
+                </th:block>
+              </ul>
+            </div>
+          </div>
+
+          <!-- 右下角无框细线数据读数（呼应 W46 暗房仪器刻度） -->
+          <div class="hero-readout" aria-hidden="true">
+            <span class="hero-readout__rule"></span>
+            <span class="hero-readout__text">
+              <span data-live-clock>00:00</span>
+              <th:block th:if="${not #strings.isEmpty(sinceYear)}">
+                <span> · SINCE </span><span th:text="${sinceYear}">2024</span>
+              </th:block>
+              <th:block th:if="${#strings.isEmpty(sinceYear)}">
+                <span> · HARMONIC PORTAL</span>
+              </th:block>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. M2 站点导航分栏（支持开启/关闭右侧配图） -->
+      <section
+        id="section-sites"
+        class="editorial-section portal-split"
+        th:classappend="${showPortalArt != true ? ' portal-split--full' : ''}"
+        th:if="${showSites == true}"
+        aria-labelledby="section-sites-heading"
+      >
+        <div class="zyyo-container portal-split__grid">
+          <div class="portal-split__left">
+            <div class="editorial-head">
+              <span class="editorial-index">PORTAL</span>
+              <h2 id="section-sites-heading" class="editorial-title" th:text="${sitesTitle}">
+                常用站点与引导
+              </h2>
+            </div>
+
+            <div
+              class="hairline-tabs"
+              role="tablist"
+              aria-label="站点分类切换"
+              data-site-cat-tabs
+              th:if="${hasSiteItems and not #lists.isEmpty(siteCategories)}"
+              hidden
+            >
+              <button
+                type="button"
+                role="tab"
+                class="hairline-tab"
+                data-site-cat="__all__"
+                aria-selected="true"
+              >
+                全部
+              </button>
+              <th:block th:each="cat : ${siteCategories}">
+                <button
+                  type="button"
+                  role="tab"
+                  class="hairline-tab"
+                  th:if="${cat != null and not #strings.isEmpty(cat.name)}"
+                  th:attr="data-site-cat=${cat.name}"
+                  th:text="${cat.name}"
+                  aria-selected="false"
+                >
+                  分类
+                </button>
+              </th:block>
+              <span class="hairline-tabs__indicator" data-tab-indicator aria-hidden="true"></span>
+            </div>
+
+            <div class="sites-list" data-sites-grid th:if="${hasSiteItems}">
+              <th:block th:each="siteItem : ${siteItems}">
+                <a
+                  th:if="${siteItem != null and not #strings.isEmpty(siteItem.title) and not #strings.isEmpty(siteItem.url)}"
+                  class="site-row"
+                  data-site-card
+                  th:attr="data-site-category=${not #strings.isEmpty(siteItem.category) ? siteItem.category : '未分类'}"
+                  th:href="${siteItem.url}"
+                  th:target="${siteItem.new_tab != false and (#strings.startsWith(siteItem.url, 'http://') or #strings.startsWith(siteItem.url, 'https://')) ? '_blank' : null}"
+                  th:rel="${siteItem.new_tab != false and (#strings.startsWith(siteItem.url, 'http://') or #strings.startsWith(siteItem.url, 'https://')) ? 'noopener noreferrer' : null}"
+                >
+                  <div class="site-row__icon">
+                    <img
+                      th:if="${not #strings.isEmpty(siteItem.icon_url)}"
+                      th:src="${siteItem.icon_url}"
+                      alt=""
+                      width="20"
+                      height="20"
+                      loading="lazy"
+                    />
+                    <th:block th:if="${#strings.isEmpty(siteItem.icon_url)}">
+                      <th:block
+                        th:replace="~{modules/site-icon :: icon(name=${siteItem.icon}, fallbackText=${siteItem.title})}"
+                      ></th:block>
+                    </th:block>
+                  </div>
+                  <div class="site-row__body">
+                    <h3 class="site-row__title" th:text="${siteItem.title}">站点</h3>
+                    <p
+                      class="site-row__desc"
+                      th:if="${not #strings.isEmpty(siteItem.description)}"
+                      th:text="${siteItem.description}"
+                    >
+                      描述
+                    </p>
+                  </div>
+                  <span class="site-row__arrow" aria-hidden="true">↗</span>
+                </a>
+              </th:block>
+            </div>
+
+            <th:block th:if="${not hasSiteItems}">
+              <div
+                th:replace="~{modules/empty-state :: empty-state(
+                  title='尚未添加站点卡片',
+                  description='可在 Halo 后台「外观 → 主页管理」添加你的常用站点、文档库与云端工具入口。',
+                  hint=''
+                )}"
+              ></div>
+            </th:block>
+          </div>
+
+          <figure class="portal-split__right" th:if="${showPortalArt == true}">
+            <img
+              th:if="${#strings.isEmpty(customPortalBg)}"
+              src="/assets/mid-prism.webp"
+              alt=""
+              class="portal-split__artwork"
+              loading="lazy"
+              decoding="async"
+            />
+            <img
+              th:if="${not #strings.isEmpty(customPortalBg)}"
+              th:src="${customPortalBg}"
+              alt=""
+              class="portal-split__artwork portal-split__artwork--custom"
+              loading="lazy"
+              decoding="async"
+            />
+          </figure>
+        </div>
+      </section>
+
+      <!-- 3. 软件作品与项目展陈 -->
+      <section
+        id="section-projects"
+        class="editorial-section editorial-section--projects"
+        th:if="${showProjects == true}"
+        aria-labelledby="section-projects-heading"
+      >
+        <div class="zyyo-container">
+          <div class="editorial-head editorial-head--split">
+            <div>
+              <span class="editorial-index">SOFTWARE</span>
+              <h2 id="section-projects-heading" class="editorial-title" th:text="${projectsTitle}">
+                软件作品与项目
+              </h2>
+            </div>
+
+            <div
+              th:if="${hasProjectItems}"
+              class="stack-filter-bar"
+              data-stack-filter
+              hidden
+            >
+              <div
+                class="stack-filter-bar__buttons"
+                role="toolbar"
+                aria-label="技术栈筛选"
+                data-stack-filter-list
+              ></div>
+            </div>
+          </div>
+
+          <div class="projects-grid" data-project-grid th:if="${hasProjectItems}">
+            <th:block th:each="item : ${projectItems}">
+              <th:block th:if="${item != null and item.visible != false}">
+                <th:block
+                  th:replace="~{modules/project-card :: project-card(item=${item})}"
+                ></th:block>
+              </th:block>
+            </th:block>
+          </div>
+
+          <p class="filter-empty-notice" data-stack-filter-empty hidden>
+            没有包含该技术栈标签的软件项目。
+          </p>
+
+          <th:block th:if="${not hasProjectItems}">
+            <div
+              th:replace="~{modules/empty-state :: empty-state(
+                title='还没有添加软件项目',
+                description='前往 Halo 后台「外观 → 主页管理 → 软件作品集」新建项目卡片与详情。',
+                hint=''
+              )}"
+            ></div>
+          </th:block>
+        </div>
+      </section>
+
+      <!-- 4. 技能栈矩阵 -->
+      <th:block th:if="${showSkills == true}">
+        <section
+          th:replace="~{modules/skills :: skills(sectionTitle=${skillsTitle})}"
+        ></section>
+      </th:block>
+
+      <!-- 5. 个人履历与里程碑时间线 -->
+      <th:block th:if="${showTimeline == true}">
+        <section
+          th:replace="~{modules/timeline :: timeline(sectionTitle=${timelineTitle})}"
+        ></section>
+      </th:block>
+
+      <!-- 6. 联系与技术支持 -->
+      <th:block th:if="${showContact == true}">
+        <section
+          th:replace="~{modules/contact :: contact(sectionTitle=${contactTitle})}"
+        ></section>
+      </th:block>
+    </th:block>
+  </body>
+</html>
