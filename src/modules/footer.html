@@ -7,11 +7,12 @@
       th:with="
         customFooterBg=${theme.config?.appearance?.footer_bg},
         hasGlobalWallpaper=${not #strings.isEmpty(theme.config?.appearance?.bg_image)},
-        showSites=${theme.config?.appearance?.show_sites != false},
-        showProjects=${theme.config?.appearance?.show_projects != false},
+        hasVisibleSites=${theme.config?.appearance?.show_sites != false and not #lists.isEmpty(theme.config?.sites?.items)},
+        hasVisibleProjects=${theme.config?.appearance?.show_projects != false and not #lists.isEmpty(theme.config?.projects?.items)},
         hasVisibleSkills=${theme.config?.appearance?.show_skills != false and not #lists.isEmpty(theme.config?.skills?.items)},
-        showTimeline=${theme.config?.appearance?.show_timeline != false},
-        showContact=${theme.config?.appearance?.show_contact != false}
+        hasVisibleAiUsage=${theme.config?.appearance?.show_ai_usage != false and (not #strings.isEmpty(theme.config?.ai_usage?.data_url) or not #strings.isEmpty(theme.config?.ai_usage?.snapshot_json) or theme.config?.ai_usage?.demo_preview == true)},
+        hasVisibleTimeline=${theme.config?.appearance?.show_timeline != false and (not #lists.isEmpty(theme.config?.timeline?.items) or not #strings.isEmpty(theme.config?.timeline?.intro))},
+        hasVisibleContact=${theme.config?.appearance?.show_contact != false and (not #strings.isEmpty(theme.config?.contact?.email) or not #strings.isEmpty(theme.config?.contact?.wechat_id) or not #strings.isEmpty(theme.config?.contact?.qq_number) or not #strings.isEmpty(theme.config?.contact?.qr_image) or not #strings.isEmpty(theme.config?.contact?.qr_secondary_image) or not #strings.isEmpty(theme.config?.contact?.description) or not #strings.isEmpty(theme.config?.contact?.services))}
       "
     >
       <div class="zyyo-footer__atmosphere" aria-hidden="true" th:if="${not hasGlobalWallpaper or not #strings.isEmpty(customFooterBg)}">
@@ -51,12 +52,12 @@
           </div>
 
           <nav class="zyyo-footer__links" aria-label="页脚导览">
-            <a th:if="${showSites == true}" th:href="@{/#section-sites}">站点导航</a>
-            <a th:if="${showProjects == true}" th:href="@{/#section-projects}">软件作品</a>
+            <a th:if="${hasVisibleSites == true}" th:href="@{/#section-sites}">站点导航</a>
+            <a th:if="${hasVisibleProjects == true}" th:href="@{/#section-projects}">软件作品</a>
             <a th:if="${hasVisibleSkills == true}" th:href="@{/#section-skills}">技术栈</a>
-            <a th:if="${showTimeline == true}" th:href="@{/#section-timeline}">开发历程</a>
-            <a th:if="${showContact == true}" th:href="@{/#section-contact}">联系支持</a>
-            <a href="/console/zyyo-homepage" target="_blank" rel="noopener noreferrer">后台管理</a>
+            <a th:if="${hasVisibleAiUsage == true}" th:href="@{/#section-ai-usage}">AI 用量</a>
+            <a th:if="${hasVisibleTimeline == true}" th:href="@{/#section-timeline}">开发历程</a>
+            <a th:if="${hasVisibleContact == true}" th:href="@{/#section-contact}">联系支持</a>
           </nav>
         </div>
 
@@ -84,12 +85,19 @@
             >
               ICP备案号
             </a>
-            <span
+            <a
               th:if="${not #strings.isEmpty(theme.config?.appearance?.police_icp)}"
-              th:text="${theme.config.appearance.police_icp}"
+              href="https://beian.mps.gov.cn/#/query/webSearch"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="zyyo-footer__police"
+              th:attr="data-police-icp=${theme.config.appearance.police_icp}"
             >
-              公安备案号
-            </span>
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+              <span th:text="${theme.config.appearance.police_icp}">公安备案号</span>
+            </a>
           </div>
         </div>
 

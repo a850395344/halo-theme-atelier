@@ -70,7 +70,7 @@
           class="btn"
           th:classappend="${compact == true ? ' btn--icon-sm btn--download-ready' : ' btn--primary'}"
           th:href="${downloadUrl}"
-          download
+          th:attr="download=${#strings.startsWith(downloadUrl, '/') ? '' : null}"
           th:target="${#strings.startsWith(downloadUrl, 'http://') or #strings.startsWith(downloadUrl, 'https://') ? '_blank' : null}"
           th:rel="${#strings.startsWith(downloadUrl, 'http://') or #strings.startsWith(downloadUrl, 'https://') ? 'noopener noreferrer' : null}"
           th:aria-label="${safeTitle + ' - 下载安装包'}"

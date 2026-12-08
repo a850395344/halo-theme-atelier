@@ -76,6 +76,7 @@ export interface ProjectItem {
   title: string;
   slug: string;
   visible: boolean;
+  featured: boolean;
   cover: string;
   summary: string;
   type: string;
@@ -89,6 +90,11 @@ export interface ProjectItem {
   demo_url: string;
   docs_url: string;
   download_url: string;
+  platform: string;
+  package_size: string;
+  mirror_url: string;
+  mirror_code: string;
+  changelog: string;
   description: string;
   blocks: ProjectDetailBlock[];
   page_name: string;
@@ -119,6 +125,49 @@ export interface TimelineItem {
 export interface TimelineConfig {
   intro: string;
   items: TimelineItem[];
+}
+
+export interface AiUsageDayEntry {
+  date: string;
+  tokens: number;
+  requests: number;
+  cost: number;
+  top_model: string;
+  models?: Record<string, number>;
+}
+
+export interface AiUsageModelSummary {
+  name: string;
+  tokens: number;
+  requests?: number;
+}
+
+export interface AiUsageDataset {
+  updated_at: string;
+  currency?: string;
+  summary?: {
+    total_tokens?: number;
+    total_requests?: number;
+    total_cost?: number;
+    active_days?: number;
+    current_streak?: number;
+  };
+  models: AiUsageModelSummary[];
+  days: AiUsageDayEntry[];
+}
+
+export type AiUsageRange = "180" | "365";
+export type AiUsageMetric = "tokens" | "requests";
+
+export interface AiUsageConfig {
+  subtitle: string;
+  data_url: string;
+  default_range: AiUsageRange;
+  default_metric: AiUsageMetric;
+  hide_cost: boolean;
+  currency: string;
+  demo_preview: boolean;
+  snapshot_json: string;
 }
 
 export interface ContactConfig {
@@ -154,11 +203,13 @@ export interface AppearanceConfig {
   show_sites: boolean;
   show_projects: boolean;
   show_skills: boolean;
+  show_ai_usage: boolean;
   show_timeline: boolean;
   show_contact: boolean;
   sites_title: string;
   projects_title: string;
   skills_title: string;
+  ai_usage_title: string;
   timeline_title: string;
   contact_title: string;
   icp: string;
@@ -172,6 +223,7 @@ export interface ThemeJsonConfig {
   sites: SitesConfig;
   projects: ProjectsConfig;
   skills: SkillsConfig;
+  ai_usage: AiUsageConfig;
   timeline: TimelineConfig;
   contact: ContactConfig;
   appearance: AppearanceConfig;

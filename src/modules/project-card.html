@@ -17,27 +17,38 @@
           pageExcerpt=${validPage ? (not #strings.isEmpty(linkedPage.status.excerpt) ? linkedPage.status.excerpt : linkedPage.spec?.excerpt?.raw) : ''},
           resolvedSummary=${not #strings.isEmpty(item.summary) ? item.summary : pageExcerpt},
           pageType=${validPage ? #annotations.get(linkedPage, 'vcard_project_type') : ''},
-          resolvedType=${not #strings.isEmpty(pageType) ? pageType : item.type},
+          resolvedType=${not #strings.isEmpty(item.type) ? item.type : pageType},
           pageOwnership=${validPage ? #annotations.get(linkedPage, 'vcard_project_ownership') : ''},
-          resolvedOwnership=${not #strings.isEmpty(pageOwnership) ? pageOwnership : item.ownership},
+          resolvedOwnership=${not #strings.isEmpty(item.ownership) ? item.ownership : pageOwnership},
           pageStatus=${validPage ? #annotations.get(linkedPage, 'vcard_project_status') : ''},
-          resolvedStatus=${not #strings.isEmpty(pageStatus) ? pageStatus : item.status},
+          resolvedStatus=${not #strings.isEmpty(item.status) ? item.status : pageStatus},
           pageVersion=${validPage ? #annotations.get(linkedPage, 'vcard_project_version') : ''},
-          resolvedVersion=${not #strings.isEmpty(pageVersion) ? pageVersion : item.version},
+          resolvedVersion=${not #strings.isEmpty(item.version) ? item.version : pageVersion},
           pageStack=${validPage ? #annotations.get(linkedPage, 'vcard_project_stack') : ''},
-          stackRaw=${not #strings.isEmpty(pageStack) ? pageStack : item.stack},
+          stackRaw=${not #strings.isEmpty(item.stack) ? item.stack : pageStack},
           pageRole=${validPage ? #annotations.get(linkedPage, 'vcard_project_role') : ''},
-          resolvedRole=${not #strings.isEmpty(pageRole) ? pageRole : item.role},
+          resolvedRole=${not #strings.isEmpty(item.role) ? item.role : pageRole},
           pagePeriod=${validPage ? #annotations.get(linkedPage, 'vcard_project_period') : ''},
-          resolvedPeriod=${not #strings.isEmpty(pagePeriod) ? pagePeriod : item.period},
+          resolvedPeriod=${not #strings.isEmpty(item.period) ? item.period : pagePeriod},
           pageRepo=${validPage ? #annotations.get(linkedPage, 'vcard_project_repo') : ''},
-          resolvedRepo=${not #strings.isEmpty(pageRepo) ? pageRepo : item.repo_url},
+          resolvedRepo=${not #strings.isEmpty(item.repo_url) ? item.repo_url : pageRepo},
           pageDemo=${validPage ? #annotations.get(linkedPage, 'vcard_project_demo') : ''},
-          resolvedDemo=${not #strings.isEmpty(pageDemo) ? pageDemo : item.demo_url},
+          resolvedDemo=${not #strings.isEmpty(item.demo_url) ? item.demo_url : pageDemo},
           pageDocs=${validPage ? #annotations.get(linkedPage, 'vcard_project_docs') : ''},
-          resolvedDocs=${not #strings.isEmpty(pageDocs) ? pageDocs : item.docs_url},
+          resolvedDocs=${not #strings.isEmpty(item.docs_url) ? item.docs_url : pageDocs},
           pageDownload=${validPage ? #annotations.get(linkedPage, 'vcard_project_download') : ''},
-          resolvedDownload=${not #strings.isEmpty(pageDownload) ? pageDownload : item.download_url},
+          resolvedDownload=${not #strings.isEmpty(item.download_url) ? item.download_url : pageDownload},
+          pagePlatform=${validPage ? #annotations.get(linkedPage, 'vcard_project_platform') : ''},
+          resolvedPlatform=${not #strings.isEmpty(item.platform) ? item.platform : pagePlatform},
+          pagePackageSize=${validPage ? #annotations.get(linkedPage, 'vcard_project_package_size') : ''},
+          resolvedPackageSize=${not #strings.isEmpty(item.package_size) ? item.package_size : pagePackageSize},
+          pageMirrorUrl=${validPage ? #annotations.get(linkedPage, 'vcard_project_mirror_url') : ''},
+          resolvedMirrorUrl=${not #strings.isEmpty(item.mirror_url) ? item.mirror_url : pageMirrorUrl},
+          pageMirrorCode=${validPage ? #annotations.get(linkedPage, 'vcard_project_mirror_code') : ''},
+          resolvedMirrorCode=${not #strings.isEmpty(item.mirror_code) ? item.mirror_code : pageMirrorCode},
+          pageChangelog=${validPage ? #annotations.get(linkedPage, 'vcard_project_changelog') : ''},
+          resolvedChangelog=${not #strings.isEmpty(item.changelog) ? item.changelog : pageChangelog},
+          isFeatured=${item.featured == true},
           normalizedStack=${not #strings.isEmpty(stackRaw) ? #strings.replace(stackRaw, '，', ',') : ''},
           stackItems=${not #strings.isEmpty(normalizedStack) ? #strings.arraySplit(normalizedStack, ',') : null},
           hasBlocks=${not #lists.isEmpty(item.blocks)}
@@ -46,8 +57,10 @@
         <article
           th:if="${not #strings.isEmpty(resolvedTitle)}"
           class="glass-card project-card"
+          th:classappend="${isFeatured == true ? ' project-card--featured' : ''}"
           data-project-card
           th:attr="
+            data-project-featured=${isFeatured == true ? 'true' : 'false'},
             data-project-stack=${normalizedStack},
             data-project-slug=${resolvedSlug},
             data-project-page-url=${resolvedPageUrl},
@@ -64,10 +77,15 @@
             data-project-repo=${resolvedRepo},
             data-project-demo=${resolvedDemo},
             data-project-docs=${resolvedDocs},
-            data-project-download=${resolvedDownload}
+            data-project-download=${resolvedDownload},
+            data-project-platform=${resolvedPlatform},
+            data-project-package-size=${resolvedPackageSize},
+            data-project-mirror-url=${resolvedMirrorUrl},
+            data-project-mirror-code=${resolvedMirrorCode},
+            data-project-changelog=${resolvedChangelog}
           "
         >
-          <!-- 封面或工程铭牌（点击直接原路展开详情弹窗） -->
+          <!-- 封面展台（Option A：精致暗房微边框内衬，消除白底截图刺眼感） -->
           <button
             th:if="${not #strings.isEmpty(resolvedCover)}"
             type="button"
@@ -75,13 +93,17 @@
             data-project-modal-trigger
             th:aria-label="${'查看 ' + resolvedTitle + ' 详情'}"
           >
-            <img
-              th:src="${resolvedCover}"
-              alt=""
-              class="project-card__cover-img"
-              loading="lazy"
-              decoding="async"
-            />
+            <span class="project-card__stage">
+              <span class="project-card__frame">
+                <img
+                  th:src="${resolvedCover}"
+                  alt=""
+                  class="project-card__cover-img"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </span>
+            </span>
           </button>
 
           <button
@@ -114,42 +136,45 @@
 
           <div class="project-card__body">
             <div
-              class="project-card__badges"
-              th:if="${not #strings.isEmpty(resolvedType) or not #strings.isEmpty(resolvedOwnership) or not #strings.isEmpty(resolvedStatus) or (not #strings.isEmpty(resolvedVersion) and not #strings.isEmpty(resolvedCover))}"
+              class="project-card__eyebrow-row"
+              th:if="${isFeatured == true or not #strings.isEmpty(resolvedType) or not #strings.isEmpty(resolvedOwnership) or not #strings.isEmpty(resolvedStatus) or (not #strings.isEmpty(resolvedVersion) and not #strings.isEmpty(resolvedCover))}"
             >
-              <span
-                class="badge badge--type"
-                th:if="${not #strings.isEmpty(resolvedType)}"
-                th:text="${resolvedType}"
+              <div
+                class="project-card__eyebrow"
+                th:if="${isFeatured == true or not #strings.isEmpty(resolvedType) or not #strings.isEmpty(resolvedOwnership)}"
               >
-                开源软件
-              </span>
+                <span class="eyebrow-featured" th:if="${isFeatured == true}">★ 精选</span>
+                <span th:if="${not #strings.isEmpty(resolvedType)}" th:text="${resolvedType}">开源软件</span>
+                <span
+                  class="eyebrow-sep"
+                  th:if="${not #strings.isEmpty(resolvedType) and not #strings.isEmpty(resolvedOwnership)}"
+                  aria-hidden="true"
+                >·</span>
+                <span
+                  th:if="${not #strings.isEmpty(resolvedOwnership)}"
+                  th:classappend="${resolvedOwnership == '原创项目' ? ' is-original' : ' is-fork'}"
+                  th:text="${resolvedOwnership}"
+                >原创项目</span>
+              </div>
 
-              <span
-                class="badge badge--ownership"
-                th:if="${not #strings.isEmpty(resolvedOwnership)}"
-                th:classappend="${resolvedOwnership == '原创项目' ? ' badge--ownership-original' : ' badge--ownership-fork'}"
-                th:text="${resolvedOwnership}"
-              >
-                原创项目
-              </span>
+              <div class="project-card__status-cluster">
+                <span
+                  class="badge badge--status"
+                  th:if="${not #strings.isEmpty(resolvedStatus)}"
+                  th:classappend="${resolvedStatus == '已发布' ? ' badge--status-released' : (resolvedStatus == '维护中' ? ' badge--status-active' : (resolvedStatus == '开发中' ? ' badge--status-wip' : (resolvedStatus == '暂停中' ? ' badge--status-paused' : ' badge--status-archived')))}"
+                >
+                  <span class="badge__dot" aria-hidden="true"></span>
+                  <span th:text="${resolvedStatus}">维护中</span>
+                </span>
 
-              <span
-                class="badge badge--status"
-                th:if="${not #strings.isEmpty(resolvedStatus)}"
-                th:classappend="${resolvedStatus == '已发布' ? ' badge--status-released' : (resolvedStatus == '维护中' ? ' badge--status-active' : (resolvedStatus == '开发中' ? ' badge--status-wip' : ' badge--status-archived'))}"
-              >
-                <span class="badge__dot" aria-hidden="true"></span>
-                <span th:text="${resolvedStatus}">维护中</span>
-              </span>
-
-              <span
-                class="badge badge--version"
-                th:if="${not #strings.isEmpty(resolvedVersion) and not #strings.isEmpty(resolvedCover)}"
-                th:text="${resolvedVersion}"
-              >
-                v1.0.0
-              </span>
+                <span
+                  class="project-card__ver-tag"
+                  th:if="${not #strings.isEmpty(resolvedVersion) and not #strings.isEmpty(resolvedCover)}"
+                  th:text="${resolvedVersion}"
+                >
+                  v1.0.0
+                </span>
+              </div>
             </div>
 
             <h3 class="project-card__title">
@@ -165,7 +190,7 @@
 
             <p
               class="project-card__meta"
-              th:if="${not #strings.isEmpty(resolvedRole) or not #strings.isEmpty(resolvedPeriod)}"
+              th:if="${not #strings.isEmpty(resolvedRole) or not #strings.isEmpty(resolvedPeriod) or not #strings.isEmpty(resolvedPlatform) or not #strings.isEmpty(resolvedPackageSize)}"
             >
               <span th:if="${not #strings.isEmpty(resolvedRole)}" th:text="${resolvedRole}">角色</span>
               <span
@@ -175,6 +200,20 @@
                 ·
               </span>
               <span th:if="${not #strings.isEmpty(resolvedPeriod)}" th:text="${resolvedPeriod}">周期</span>
+              <span
+                th:if="${(not #strings.isEmpty(resolvedRole) or not #strings.isEmpty(resolvedPeriod)) and not #strings.isEmpty(resolvedPlatform)}"
+                aria-hidden="true"
+              >
+                ·
+              </span>
+              <span th:if="${not #strings.isEmpty(resolvedPlatform)}" th:text="${resolvedPlatform}">平台</span>
+              <span
+                th:if="${(not #strings.isEmpty(resolvedRole) or not #strings.isEmpty(resolvedPeriod) or not #strings.isEmpty(resolvedPlatform)) and not #strings.isEmpty(resolvedPackageSize)}"
+                aria-hidden="true"
+              >
+                ·
+              </span>
+              <span th:if="${not #strings.isEmpty(resolvedPackageSize)}" th:text="${resolvedPackageSize}">体积</span>
             </p>
 
             <p
@@ -186,22 +225,29 @@
             </p>
 
             <ul
-              class="tech-chip-list"
+              class="tech-chip-list tech-chip-list--card"
               aria-label="项目技术栈"
               th:if="${stackItems != null and #arrays.length(stackItems) gt 0}"
             >
               <th:block
-                th:each="rawTech : ${stackItems}"
+                th:each="rawTech, iter : ${stackItems}"
                 th:with="techName=${#strings.trim(rawTech)}"
               >
                 <li
                   class="tech-chip"
-                  th:if="${not #strings.isEmpty(techName)}"
+                  th:if="${iter.index lt 4 and not #strings.isEmpty(techName)}"
                   th:text="${techName}"
                 >
                   TypeScript
                 </li>
               </th:block>
+              <li
+                class="tech-chip tech-chip--more"
+                th:if="${#arrays.length(stackItems) gt 4}"
+                th:text="${'+' + (#arrays.length(stackItems) - 4)}"
+              >
+                +2
+              </li>
             </ul>
 
             <div class="project-card__footer">

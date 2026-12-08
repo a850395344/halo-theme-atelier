@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="https://www.thymeleaf.org">
+  <body>
+    <th:block
+      th:fragment="ai-usage(sectionTitle)"
+      th:with="
+        aiSubtitle=${theme.config?.ai_usage?.subtitle},
+        aiDataUrl=${theme.config?.ai_usage?.data_url},
+        aiRange=${not #strings.isEmpty(theme.config?.ai_usage?.default_range) ? theme.config.ai_usage.default_range : '180'},
+        aiMetric=${not #strings.isEmpty(theme.config?.ai_usage?.default_metric) ? theme.config.ai_usage.default_metric : 'tokens'},
+        aiHideCost=${theme.config?.ai_usage?.hide_cost != false},
+        aiCurrency=${not #strings.isEmpty(theme.config?.ai_usage?.currency) ? theme.config.ai_usage.currency : 'USD'},
+        aiDemo=${theme.config?.ai_usage?.demo_preview == true},
+        aiSnapshot=${theme.config?.ai_usage?.snapshot_json},
+        hasAiSource=${not #strings.isEmpty(aiDataUrl) or not #strings.isEmpty(aiSnapshot) or aiDemo == true},
+        resolvedTitle=${not #strings.isEmpty(sectionTitle) ? sectionTitle : 'AI 协作用量'}
+      "
+    >
+      <section
+        id="section-ai-usage"
+        class="editorial-section editorial-section--ai-usage"
+        aria-labelledby="section-ai-usage-heading"
+        th:if="${hasAiSource == true}"
+      >
+        <div class="zyyo-container">
+          <div class="editorial-head editorial-head--split">
+            <div>
+              <span class="editorial-index">AI TELEMETRY</span>
+              <h2
+                id="section-ai-usage-heading"
+                class="editorial-title"
+                th:text="${resolvedTitle}"
+              >
+                AI 协作用量
+              </h2>
+              <p
+                class="ai-telemetry__subtitle"
+                th:if="${not #strings.isEmpty(aiSubtitle)}"
+                th:text="${aiSubtitle}"
+              >
+                记录日常 AI 工程协作节奏、Token 吞吐与主力模型分布。
+              </p>
+            </div>
+
+            <div class="ai-telemetry__switches">
+              <div
+                class="ai-seg-bar"
+                role="tablist"
+                aria-label="统计维度切换"
+                data-ai-metric-tabs
+              >
+                <span class="ai-seg-bar__indicator" data-ai-seg-indicator aria-hidden="true"></span>
+                <button
+                  type="button"
+                  role="tab"
+                  class="ai-seg-btn"
+                  data-ai-metric="tokens"
+                  th:attr="aria-selected=${aiMetric != 'requests' ? 'true' : 'false'}"
+                >
+                  Token
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="ai-seg-btn"
+                  data-ai-metric="requests"
+                  th:attr="aria-selected=${aiMetric == 'requests' ? 'true' : 'false'}"
+                >
+                  调用次数
+                </button>
+              </div>
+
+              <div
+                class="ai-seg-bar"
+                role="tablist"
+                aria-label="时间跨度切换"
+                data-ai-range-tabs
+              >
+                <span class="ai-seg-bar__indicator" data-ai-seg-indicator aria-hidden="true"></span>
+                <button
+                  type="button"
+                  role="tab"
+                  class="ai-seg-btn"
+                  data-ai-range="180"
+                  th:attr="aria-selected=${aiRange != '365' ? 'true' : 'false'}"
+                >
+                  近半年
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="ai-seg-btn"
+                  data-ai-range="365"
+                  th:attr="aria-selected=${aiRange == '365' ? 'true' : 'false'}"
+                >
+                  近一年
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div
+            class="glass-card ai-telemetry-card"
+            data-ai-telemetry
+            th:attr="
+              data-ai-url=${aiDataUrl},
+              data-ai-default-range=${aiRange},
+              data-ai-default-metric=${aiMetric},
+              data-ai-hide-cost=${aiHideCost == true ? 'true' : 'false'},
+              data-ai-currency=${aiCurrency},
+              data-ai-demo=${aiDemo == true ? 'true' : 'false'}
+            "
+          >
+            <!-- 安全内嵌 JSON 快照（不含任何 API Key） -->
+            <div
+              hidden
+              data-ai-snapshot
+              th:if="${not #strings.isEmpty(aiSnapshot)}"
+              th:text="${aiSnapshot}"
+            ></div>
+
+            <!-- 1. 顶部精密仪器读数条 -->
+            <div class="ai-kpi-strip" data-ai-kpis>
+              <div class="ai-kpi-item">
+                <span class="ai-kpi-item__label">累计吞吐</span>
+                <strong class="ai-kpi-item__value" data-ai-kpi="tokens">--</strong>
+                <span class="ai-kpi-item__unit">Tokens</span>
+              </div>
+              <div class="ai-kpi-item">
+                <span class="ai-kpi-item__label">累计调用</span>
+                <strong class="ai-kpi-item__value" data-ai-kpi="requests">--</strong>
+                <span class="ai-kpi-item__unit">Requests</span>
+              </div>
+              <div class="ai-kpi-item">
+                <span class="ai-kpi-item__label">活跃天数</span>
+                <strong class="ai-kpi-item__value" data-ai-kpi="active_days">--</strong>
+                <span class="ai-kpi-item__unit">Days</span>
+              </div>
+              <div class="ai-kpi-item">
+                <span class="ai-kpi-item__label">连续协作</span>
+                <strong class="ai-kpi-item__value" data-ai-kpi="streak">--</strong>
+                <span class="ai-kpi-item__unit">Streak</span>
+              </div>
+              <div class="ai-kpi-item" th:if="${aiHideCost != true}" data-ai-kpi-cost-wrap>
+                <span class="ai-kpi-item__label">估算投入</span>
+                <strong class="ai-kpi-item__value" data-ai-kpi="cost">--</strong>
+                <span class="ai-kpi-item__unit" th:text="${aiCurrency}">USD</span>
+              </div>
+            </div>
+
+            <!-- 2. 主热力图矩阵（支持横向滑动与平滑共享 Tooltip） -->
+            <div class="ai-heatmap-stage" data-ai-heatmap-stage>
+              <div class="ai-heatmap-scroll" data-ai-heatmap-scroll>
+                <div class="ai-heatmap-canvas">
+                  <div class="ai-heatmap-months" data-ai-months aria-hidden="true"></div>
+                  <div class="ai-heatmap-body">
+                    <div class="ai-heatmap-weekdays" aria-hidden="true">
+                      <span></span>
+                      <span>一</span>
+                      <span></span>
+                      <span>三</span>
+                      <span></span>
+                      <span>五</span>
+                      <span></span>
+                    </div>
+                    <div
+                      class="ai-heatmap-grid"
+                      data-ai-grid
+                      role="grid"
+                      aria-label="每日 AI 用量热力图"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 复用共享暗房读数浮层（悬停/点击时丝滑滑移，不闪烁重建） -->
+              <div
+                class="ai-heatmap-tooltip"
+                data-ai-tooltip
+                role="tooltip"
+                hidden
+              >
+                <div class="ai-heatmap-tooltip__date" data-ai-tip-date></div>
+                <div class="ai-heatmap-tooltip__metrics" data-ai-tip-metrics></div>
+                <div class="ai-heatmap-tooltip__model" data-ai-tip-model></div>
+              </div>
+            </div>
+
+            <!-- 3. 底部主力模型占比条 + 热度色阶图例 + 同步状态 -->
+            <div class="ai-telemetry-footer">
+              <div class="ai-models-panel" data-ai-models-panel hidden>
+                <div class="ai-models-bar" data-ai-models-bar aria-hidden="true"></div>
+                <div
+                  class="ai-models-legend"
+                  data-ai-models-legend
+                  role="toolbar"
+                  aria-label="按主力模型高亮热力图"
+                ></div>
+              </div>
+
+              <div class="ai-meta-footer">
+                <div class="ai-sync-status" data-ai-sync-status>
+                  <span class="ai-sync-status__dot" aria-hidden="true"></span>
+                  <span data-ai-sync-text>加载用量数据中...</span>
+                </div>
+
+                <div class="ai-ramp-legend" aria-label="热度色阶图例">
+                  <span>低</span>
+                  <span class="ai-cell ai-cell--l0" aria-hidden="true"></span>
+                  <span class="ai-cell ai-cell--l1" aria-hidden="true"></span>
+                  <span class="ai-cell ai-cell--l2" aria-hidden="true"></span>
+                  <span class="ai-cell ai-cell--l3" aria-hidden="true"></span>
+                  <span class="ai-cell ai-cell--l4" aria-hidden="true"></span>
+                  <span>高</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </th:block>
+  </body>
+</html>

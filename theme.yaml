@@ -3,10 +3,10 @@ kind: Theme
 metadata:
   name: theme-vcard-portfolio
 spec:
-  displayName: 个人项目主题
+  displayName: Atelier 数字工坊
   author:
-    name: Theme Maintainer
-  description: 个人主页、站点导航与软件作品集展示 Halo 主题，支持全屏壁纸、多套主题皮肤、分类站点导航、软件项目展示、技能标签，并在 Halo 后台提供专属「主页管理」可视化控制台面板（ui-plugin）。
+    name: Dream
+  description: Atelier 数字工坊（halo-theme-atelier）—— 面向独立开发者的暗房展陈式个人门户与软件作品集 Halo 主题，支持 5 套氛围配色、窗口展台作品卡片、AI 协作用量热力图（内置全球 20 家 AI 运营商图标）以及 Halo 后台专属可视化工作台（ui-plugin）。
   settingName: "theme-vcard-portfolio-setting"
   configMapName: "theme-vcard-portfolio-configMap"
   version: "2.0.0"

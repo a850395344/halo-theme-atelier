@@ -15,9 +15,15 @@
         stackRaw=${#annotations.get(singlePage, 'vcard_project_stack')},
         projectRole=${#annotations.get(singlePage, 'vcard_project_role')},
         projectPeriod=${#annotations.get(singlePage, 'vcard_project_period')},
+        projectPlatform=${#annotations.get(singlePage, 'vcard_project_platform')},
+        projectPackageSize=${#annotations.get(singlePage, 'vcard_project_package_size')},
+        projectMirrorUrl=${#annotations.get(singlePage, 'vcard_project_mirror_url')},
+        projectMirrorCode=${#annotations.get(singlePage, 'vcard_project_mirror_code')},
+        projectChangelog=${#annotations.get(singlePage, 'vcard_project_changelog')},
+        hasDistributionMeta=${not #strings.isEmpty(projectPlatform) or not #strings.isEmpty(projectPackageSize) or not #strings.isEmpty(projectMirrorUrl) or not #strings.isEmpty(projectMirrorCode)},
         normalizedStack=${not #strings.isEmpty(stackRaw) ? #strings.replace(stackRaw, '，', ',') : ''},
         stackItems=${not #strings.isEmpty(normalizedStack) ? #strings.arraySplit(normalizedStack, ',') : null},
-        hasProjectMeta=${not #strings.isEmpty(projectType) or not #strings.isEmpty(projectOwnership) or not #strings.isEmpty(projectStatus) or not #strings.isEmpty(projectVersion) or not #strings.isEmpty(projectRole) or not #strings.isEmpty(projectPeriod) or (stackItems != null and #arrays.length(stackItems) gt 0)},
+        hasProjectMeta=${not #strings.isEmpty(projectType) or not #strings.isEmpty(projectOwnership) or not #strings.isEmpty(projectStatus) or not #strings.isEmpty(projectVersion) or not #strings.isEmpty(projectRole) or not #strings.isEmpty(projectPeriod) or not #strings.isEmpty(projectPlatform) or not #strings.isEmpty(projectPackageSize) or (stackItems != null and #arrays.length(stackItems) gt 0)},
         bodyHtml=${(singlePage.content != null and not #strings.isEmpty(singlePage.content.content)) ? singlePage.content.content : singlePageFinder.content(singlePage.metadata.name)?.content}
       "
     >
@@ -48,7 +54,7 @@
             <span
               class="badge badge--status"
               th:if="${not #strings.isEmpty(projectStatus)}"
-              th:classappend="${projectStatus == '已发布' ? ' badge--status-released' : (projectStatus == '维护中' ? ' badge--status-active' : (projectStatus == '开发中' ? ' badge--status-wip' : ' badge--status-archived'))}"
+              th:classappend="${projectStatus == '已发布' ? ' badge--status-released' : (projectStatus == '维护中' ? ' badge--status-active' : (projectStatus == '开发中' ? ' badge--status-wip' : (projectStatus == '暂停中' ? ' badge--status-paused' : ' badge--status-archived')))}"
             >
               <span class="badge__dot" aria-hidden="true"></span>
               <span th:text="${projectStatus}">维护中</span>
@@ -84,7 +90,31 @@
             <div class="project-meta-grid__item" th:if="${not #strings.isEmpty(projectVersion)}"><dt>当前版本</dt><dd th:text="${projectVersion}"></dd></div>
             <div class="project-meta-grid__item" th:if="${not #strings.isEmpty(projectRole)}"><dt>职责角色</dt><dd th:text="${projectRole}"></dd></div>
             <div class="project-meta-grid__item" th:if="${not #strings.isEmpty(projectPeriod)}"><dt>开发周期</dt><dd th:text="${projectPeriod}"></dd></div>
+            <div class="project-meta-grid__item" th:if="${not #strings.isEmpty(projectPlatform)}"><dt>适用平台</dt><dd th:text="${projectPlatform}"></dd></div>
+            <div class="project-meta-grid__item" th:if="${not #strings.isEmpty(projectPackageSize)}"><dt>安装包体积</dt><dd th:text="${projectPackageSize}"></dd></div>
           </dl>
+
+          <div class="project-mirror-bar" th:if="${not #strings.isEmpty(projectMirrorUrl) or not #strings.isEmpty(projectMirrorCode)}">
+            <a
+              th:if="${not #strings.isEmpty(projectMirrorUrl)}"
+              class="btn btn--secondary btn--sm"
+              th:href="${projectMirrorUrl}"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              备用 / 网盘下载 ↗
+            </a>
+            <div class="project-mirror-code" th:if="${not #strings.isEmpty(projectMirrorCode)}">
+              <span>提取码：<strong th:text="${projectMirrorCode}"></strong></span>
+              <button
+                type="button"
+                class="btn btn--ghost btn--sm"
+                th:attr="data-copy-text=${projectMirrorCode}"
+              >
+                复制提取码
+              </button>
+            </div>
+          </div>
 
           <div class="project-meta-panel__stack" th:if="${stackItems != null and #arrays.length(stackItems) gt 0}">
             <span class="project-meta-panel__label">技术栈</span>
@@ -100,7 +130,15 @@
           <img th:src="${singlePage.spec.cover}" th:alt="${singlePage.spec.title + ' 界面预览图'}" class="project-cover-stage__img" data-lightbox-img decoding="async" />
         </figure>
 
-        <div class="prose" data-prose-content th:if="${not #strings.isEmpty(bodyHtml)}" th:utext="${bodyHtml}"></div>
+        <div class="prose" data-prose-content data-prose-lightbox th:if="${not #strings.isEmpty(bodyHtml)}" th:utext="${bodyHtml}"></div>
+
+        <details class="changelog-panel" th:if="${not #strings.isEmpty(projectChangelog)}">
+          <summary class="changelog-panel__summary">
+            <span>版本更新日志（Changelog）</span>
+            <span class="changelog-panel__hint">点击展开</span>
+          </summary>
+          <div class="changelog-panel__body prose" data-markdown-source th:text="${projectChangelog}"></div>
+        </details>
 
         <section
           class="comments-section"

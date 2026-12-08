@@ -55,7 +55,7 @@ export default definePlugin({
     "theme:list:tabs:create": () => [
       {
         id: "zyyo-homepage-manager",
-        label: "个人项目主题管理",
+        label: "Atelier 主页管理",
         component: markRaw(HomepageAdminView),
         props: { embedded: true },
         permissions: ["system:themes:manage"],

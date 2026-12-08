@@ -25,11 +25,13 @@
         showPortalArt=${theme.config?.appearance?.show_portal_art == true},
         showProjects=${theme.config?.appearance?.show_projects != false},
         showSkills=${theme.config?.appearance?.show_skills != false},
+        showAiUsage=${theme.config?.appearance?.show_ai_usage != false},
         showTimeline=${theme.config?.appearance?.show_timeline != false},
         showContact=${theme.config?.appearance?.show_contact != false},
         sitesTitle=${not #strings.isEmpty(theme.config?.appearance?.sites_title) ? theme.config.appearance.sites_title : '常用站点与引导'},
         projectsTitle=${not #strings.isEmpty(theme.config?.appearance?.projects_title) ? theme.config.appearance.projects_title : '软件作品与项目'},
         skillsTitle=${not #strings.isEmpty(theme.config?.appearance?.skills_title) ? theme.config.appearance.skills_title : '技术栈与工具'},
+        aiUsageTitle=${not #strings.isEmpty(theme.config?.appearance?.ai_usage_title) ? theme.config.appearance.ai_usage_title : 'AI 协作用量'},
         timelineTitle=${not #strings.isEmpty(theme.config?.appearance?.timeline_title) ? theme.config.appearance.timeline_title : '开发历程与里程碑'},
         contactTitle=${not #strings.isEmpty(theme.config?.appearance?.contact_title) ? theme.config.appearance.contact_title : '联系与技术支持'},
         customHeroBg=${theme.config?.appearance?.hero_bg},
@@ -41,8 +43,13 @@
         skillItems=${theme.config?.skills?.items},
         hasSiteItems=${not #lists.isEmpty(siteItems)},
         hasProjectItems=${not #lists.isEmpty(projectItems)},
+        hasVisibleSites=${showSites == true and hasSiteItems == true},
+        hasVisibleProjects=${showProjects == true and hasProjectItems == true},
         hasVisibleSkills=${showSkills == true and not #lists.isEmpty(skillItems)},
-        hasAnySection=${showSites == true or showProjects == true or hasVisibleSkills == true or showTimeline == true or showContact == true}
+        hasVisibleAiUsage=${showAiUsage == true and (not #strings.isEmpty(theme.config?.ai_usage?.data_url) or not #strings.isEmpty(theme.config?.ai_usage?.snapshot_json) or theme.config?.ai_usage?.demo_preview == true)},
+        hasVisibleTimeline=${showTimeline == true and (not #lists.isEmpty(theme.config?.timeline?.items) or not #strings.isEmpty(theme.config?.timeline?.intro))},
+        hasVisibleContact=${showContact == true and (not #strings.isEmpty(theme.config?.contact?.email) or not #strings.isEmpty(theme.config?.contact?.wechat_id) or not #strings.isEmpty(theme.config?.contact?.qq_number) or not #strings.isEmpty(theme.config?.contact?.qr_image) or not #strings.isEmpty(theme.config?.contact?.qr_secondary_image) or not #strings.isEmpty(theme.config?.contact?.description) or not #strings.isEmpty(theme.config?.contact?.services))},
+        hasAnySection=${hasVisibleSites == true or hasVisibleProjects == true or hasVisibleSkills == true or hasVisibleAiUsage == true or hasVisibleTimeline == true or hasVisibleContact == true}
       "
     >
       <!-- 1. H6 全出血暗房琥珀谐波首屏 -->
@@ -127,7 +134,7 @@
 
             <div class="hero-actions" th:if="${hasAnySection == true}">
               <a
-                th:if="${showProjects == true}"
+                th:if="${hasVisibleProjects == true}"
                 class="btn btn--primary"
                 href="#section-projects"
               >
@@ -135,7 +142,7 @@
                 <span aria-hidden="true">↓</span>
               </a>
               <a
-                th:if="${showProjects != true and showSites == true}"
+                th:if="${hasVisibleProjects != true and hasVisibleSites == true}"
                 class="btn btn--primary"
                 href="#section-sites"
               >
@@ -143,7 +150,7 @@
                 <span aria-hidden="true">↓</span>
               </a>
               <a
-                th:if="${showProjects != true and showSites != true and hasVisibleSkills == true}"
+                th:if="${hasVisibleProjects != true and hasVisibleSites != true and hasVisibleSkills == true}"
                 class="btn btn--primary"
                 href="#section-skills"
               >
@@ -151,7 +158,7 @@
                 <span aria-hidden="true">↓</span>
               </a>
               <a
-                th:if="${showProjects != true and showSites != true and hasVisibleSkills != true and showTimeline == true}"
+                th:if="${hasVisibleProjects != true and hasVisibleSites != true and hasVisibleSkills != true and hasVisibleTimeline == true}"
                 class="btn btn--primary"
                 href="#section-timeline"
               >
@@ -159,7 +166,7 @@
                 <span aria-hidden="true">↓</span>
               </a>
               <a
-                th:if="${showProjects != true and showSites != true and hasVisibleSkills != true and showTimeline != true and showContact == true}"
+                th:if="${hasVisibleProjects != true and hasVisibleSites != true and hasVisibleSkills != true and hasVisibleTimeline != true and hasVisibleContact == true}"
                 class="btn btn--primary"
                 href="#section-contact"
               >
@@ -168,14 +175,14 @@
               </a>
 
               <a
-                th:if="${showProjects == true and showSites == true}"
+                th:if="${hasVisibleProjects == true and hasVisibleSites == true}"
                 class="btn btn--ghost"
                 href="#section-sites"
               >
                 <span>常用站点导览</span>
               </a>
               <a
-                th:if="${showContact == true and (showProjects == true or showSites == true or hasVisibleSkills == true or showTimeline == true)}"
+                th:if="${hasVisibleContact == true and (hasVisibleProjects == true or hasVisibleSites == true or hasVisibleSkills == true or hasVisibleTimeline == true)}"
                 class="btn btn--ghost"
                 href="#section-contact"
               >
@@ -243,12 +250,12 @@
         </div>
       </section>
 
-      <!-- 2. M2 站点导航分栏（支持开启/关闭右侧配图） -->
+      <!-- 2. M2 站点导航分栏（支持开启/关闭右侧配图，无数据时自动隐藏） -->
       <section
         id="section-sites"
         class="editorial-section portal-split"
         th:classappend="${showPortalArt != true ? ' portal-split--full' : ''}"
-        th:if="${showSites == true}"
+        th:if="${hasVisibleSites == true}"
         aria-labelledby="section-sites-heading"
       >
         <div class="zyyo-container portal-split__grid">
@@ -370,7 +377,7 @@
       <section
         id="section-projects"
         class="editorial-section editorial-section--projects"
-        th:if="${showProjects == true}"
+        th:if="${hasVisibleProjects == true}"
         aria-labelledby="section-projects-heading"
       >
         <div class="zyyo-container">
@@ -382,12 +389,56 @@
               </h2>
             </div>
 
-            <div
-              th:if="${hasProjectItems}"
-              class="stack-filter-bar"
-              data-stack-filter
-              hidden
-            >
+            <div class="project-search-box" data-project-search-wrap hidden>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.3-4.3"></path>
+              </svg>
+              <input
+                type="search"
+                class="project-search-input"
+                data-project-search
+                placeholder="搜索项目名称、简介或技术栈..."
+                aria-label="搜索软件项目"
+              />
+            </div>
+          </div>
+
+          <div
+            th:if="${hasProjectItems}"
+            class="project-toolbar"
+            data-stack-filter
+            hidden
+          >
+            <div class="project-toolbar__main">
+              <div
+                class="project-facet-bar"
+                role="toolbar"
+                aria-label="按状态与类型筛选"
+                data-project-facet-list
+                hidden
+              >
+                <span class="project-facet-bar__indicator" data-facet-indicator aria-hidden="true"></span>
+              </div>
+
+              <div class="project-toolbar__controls">
+                <button
+                  type="button"
+                  class="stack-drawer-toggle"
+                  data-stack-drawer-toggle
+                  aria-expanded="false"
+                  hidden
+                >
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                  </svg>
+                  <span data-stack-toggle-label>技术栈筛选</span>
+                  <span class="stack-drawer-toggle__caret" aria-hidden="true">▾</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="project-stack-drawer" data-stack-drawer hidden>
               <div
                 class="stack-filter-bar__buttons"
                 role="toolbar"
@@ -408,18 +459,8 @@
           </div>
 
           <p class="filter-empty-notice" data-stack-filter-empty hidden>
-            没有包含该技术栈标签的软件项目。
+            没有符合当前筛选或搜索条件的软件项目。
           </p>
-
-          <th:block th:if="${not hasProjectItems}">
-            <div
-              th:replace="~{modules/empty-state :: empty-state(
-                title='还没有添加软件项目',
-                description='前往 Halo 后台「外观 → 主页管理 → 软件作品集」新建项目卡片与详情。',
-                hint=''
-              )}"
-            ></div>
-          </th:block>
         </div>
       </section>
 
@@ -427,6 +468,13 @@
       <th:block th:if="${showSkills == true}">
         <section
           th:replace="~{modules/skills :: skills(sectionTitle=${skillsTitle})}"
+        ></section>
+      </th:block>
+
+      <!-- 4b. AI 协作用量热力图（紧跟技术栈下方，无数据时自动隐藏） -->
+      <th:block th:if="${hasVisibleAiUsage == true}">
+        <section
+          th:replace="~{modules/ai-usage :: ai-usage(sectionTitle=${aiUsageTitle})}"
         ></section>
       </th:block>
 

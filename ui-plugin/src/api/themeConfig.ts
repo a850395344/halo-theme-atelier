@@ -1,4 +1,7 @@
 import type {
+  AiUsageDataset,
+  AiUsageDayEntry,
+  AiUsageModelSummary,
   HaloAttachmentSummary,
   HaloSinglePageOption,
   ProjectDetailBlock,
@@ -98,6 +101,16 @@ export function createDefaultConfig(): ThemeJsonConfig {
     skills: {
       items: [],
     },
+    ai_usage: {
+      subtitle: "记录日常 AI 工程协作节奏、Token 吞吐与主力模型分布。",
+      data_url: "",
+      default_range: "180",
+      default_metric: "tokens",
+      hide_cost: true,
+      currency: "USD",
+      demo_preview: false,
+      snapshot_json: "",
+    },
     timeline: {
       intro: "",
       items: [],
@@ -126,15 +139,17 @@ export function createDefaultConfig(): ThemeJsonConfig {
       footer_bg: "",
       show_portal_art: false,
       card_blur: true,
-      click_effect: true,
+      click_effect: false,
       show_sites: true,
       show_projects: true,
       show_skills: true,
+      show_ai_usage: true,
       show_timeline: true,
       show_contact: true,
       sites_title: "常用站点与引导",
       projects_title: "软件作品与项目",
       skills_title: "技术栈与工具",
+      ai_usage_title: "AI 协作用量",
       timeline_title: "开发历程与里程碑",
       contact_title: "联系与技术支持",
       icp: "",
@@ -204,6 +219,7 @@ export function normalizeConfig(
             title: proj?.title ?? "",
             slug: proj?.slug ?? "",
             visible: proj?.visible !== false,
+            featured: proj?.featured === true,
             cover: proj?.cover ?? "",
             summary: proj?.summary ?? "",
             type: proj?.type ?? "开源软件",
@@ -217,6 +233,11 @@ export function normalizeConfig(
             demo_url: proj?.demo_url ?? "",
             docs_url: proj?.docs_url ?? "",
             download_url: proj?.download_url ?? "",
+            platform: typeof proj?.platform === "string" ? proj.platform : "",
+            package_size: typeof proj?.package_size === "string" ? proj.package_size : "",
+            mirror_url: typeof proj?.mirror_url === "string" ? proj.mirror_url : "",
+            mirror_code: typeof proj?.mirror_code === "string" ? proj.mirror_code : "",
+            changelog: typeof proj?.changelog === "string" ? proj.changelog : "",
             description: proj?.description ?? "",
             blocks: Array.isArray(proj?.blocks)
               ? proj!.blocks.map((blk: Partial<ProjectDetailBlock>) => ({
@@ -238,6 +259,32 @@ export function normalizeConfig(
             tags: group?.tags ?? "",
           }))
         : [],
+    },
+    ai_usage: {
+      ...defaults.ai_usage,
+      ...(source.ai_usage ?? {}),
+      subtitle:
+        typeof source.ai_usage?.subtitle === "string"
+          ? source.ai_usage.subtitle
+          : defaults.ai_usage.subtitle,
+      data_url:
+        typeof source.ai_usage?.data_url === "string"
+          ? source.ai_usage.data_url
+          : "",
+      default_range: source.ai_usage?.default_range === "365" ? "365" : "180",
+      default_metric:
+        source.ai_usage?.default_metric === "requests" ? "requests" : "tokens",
+      hide_cost: source.ai_usage?.hide_cost !== false,
+      currency:
+        typeof source.ai_usage?.currency === "string" &&
+        source.ai_usage.currency.trim()
+          ? source.ai_usage.currency.trim()
+          : "USD",
+      demo_preview: source.ai_usage?.demo_preview === true,
+      snapshot_json:
+        typeof source.ai_usage?.snapshot_json === "string"
+          ? source.ai_usage.snapshot_json
+          : "",
     },
     timeline: {
       ...defaults.timeline,
@@ -310,10 +357,11 @@ export function normalizeConfig(
       footer_bg: source.appearance?.footer_bg ?? "",
       show_portal_art: source.appearance?.show_portal_art === true,
       card_blur: source.appearance?.card_blur !== false,
-      click_effect: source.appearance?.click_effect !== false,
+      click_effect: source.appearance?.click_effect === true,
       show_sites: source.appearance?.show_sites !== false,
       show_projects: source.appearance?.show_projects !== false,
       show_skills: source.appearance?.show_skills !== false,
+      show_ai_usage: source.appearance?.show_ai_usage !== false,
       show_timeline: source.appearance?.show_timeline !== false,
       show_contact: source.appearance?.show_contact !== false,
     },
@@ -441,16 +489,83 @@ function escapeHtml(raw: string): string {
     .replace(/"/g, "&quot;");
 }
 
+function sanitizeHref(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("/") ||
+    trimmed.startsWith("mailto:")
+  ) {
+    return trimmed;
+  }
+  return "";
+}
+
 function formatInlineMarkdownHtml(raw: string): string {
-  return escapeHtml(raw)
-    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/`([^`]+)`/g, "<code>$1</code>");
+  const tokenRe =
+    /(!\[[^\]]*\]\([^)]+\)|\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`)/g;
+  let out = "";
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = tokenRe.exec(raw)) !== null) {
+    if (match.index > last) {
+      out += escapeHtml(raw.slice(last, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith("![")) {
+      const m = token.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+      const safe = m ? sanitizeHref(m[2]) : "";
+      if (m && safe) {
+        out += `<img src="${escapeHtml(safe)}" alt="${escapeHtml(m[1])}" loading="lazy" />`;
+      } else {
+        out += escapeHtml(token);
+      }
+    } else if (token.startsWith("[")) {
+      const m = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      const safe = m ? sanitizeHref(m[2]) : "";
+      if (m && safe) {
+        const external =
+          safe.startsWith("http://") || safe.startsWith("https://")
+            ? ' target="_blank" rel="noopener noreferrer"'
+            : "";
+        out += `<a href="${escapeHtml(safe)}"${external}>${escapeHtml(m[1])}</a>`;
+      } else {
+        out += escapeHtml(token);
+      }
+    } else if (token.startsWith("**") && token.endsWith("**")) {
+      out += `<strong>${escapeHtml(token.slice(2, -2))}</strong>`;
+    } else if (token.startsWith("*") && token.endsWith("*")) {
+      out += `<em>${escapeHtml(token.slice(1, -1))}</em>`;
+    } else if (token.startsWith("`") && token.endsWith("`")) {
+      out += `<code>${escapeHtml(token.slice(1, -1))}</code>`;
+    } else {
+      out += escapeHtml(token);
+    }
+    last = match.index + token.length;
+  }
+  if (last < raw.length) {
+    out += escapeHtml(raw.slice(last));
+  }
+  return out;
+}
+
+function splitTableRow(line: string): string[] {
+  const cleaned = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+  return cleaned.split("|").map((cell) => cell.trim());
+}
+
+function isTableSeparator(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed.includes("|") && !trimmed.includes("-")) return false;
+  const cells = splitTableRow(trimmed);
+  return cells.length > 0 && cells.every((c) => /^:?-{3,}:?$/.test(c));
 }
 
 function renderMarkdownBlockHtml(rawText: string): string {
   const lines = rawText.replace(/\r\n/g, "\n").split("\n");
   const out: string[] = [];
-  let inList = false;
+  let listTag: "ul" | "ol" | null = null;
   let inCode = false;
   let codeLines: string[] = [];
   let para: string[] = [];
@@ -461,16 +576,17 @@ function renderMarkdownBlockHtml(rawText: string): string {
     para = [];
   };
   const flushList = () => {
-    if (!inList) return;
-    out.push("</ul>");
-    inList = false;
+    if (!listTag) return;
+    out.push(`</${listTag}>`);
+    listTag = null;
   };
   const flushCode = () => {
     out.push(`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
     codeLines = [];
   };
 
-  for (const rawLine of lines) {
+  for (let i = 0; i < lines.length; i += 1) {
+    const rawLine = lines[i];
     const trimmed = rawLine.trim();
     if (trimmed.startsWith("```")) {
       flushPara();
@@ -488,8 +604,42 @@ function renderMarkdownBlockHtml(rawText: string): string {
       continue;
     }
 
+    // Markdown table
+    if (
+      trimmed.includes("|") &&
+      i + 1 < lines.length &&
+      isTableSeparator(lines[i + 1])
+    ) {
+      flushPara();
+      flushList();
+      const headers = splitTableRow(trimmed);
+      const rows: string[][] = [];
+      i += 2;
+      while (i < lines.length && lines[i].trim().includes("|")) {
+        rows.push(splitTableRow(lines[i]));
+        i += 1;
+      }
+      i -= 1;
+      const thead = `<thead><tr>${headers
+        .map((h) => `<th>${formatInlineMarkdownHtml(h)}</th>`)
+        .join("")}</tr></thead>`;
+      const tbody = rows.length
+        ? `<tbody>${rows
+            .map(
+              (r) =>
+                `<tr>${headers
+                  .map((_, ci) => `<td>${formatInlineMarkdownHtml(r[ci] ?? "")}</td>`)
+                  .join("")}</tr>`
+            )
+            .join("")}</tbody>`
+        : "";
+      out.push(`<div class="prose-table-wrap"><table>${thead}${tbody}</table></div>`);
+      continue;
+    }
+
     const hMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
-    const lMatch = trimmed.match(/^[-*]\s+(.+)$/);
+    const ulMatch = trimmed.match(/^[-*]\s+(.+)$/);
+    const olMatch = trimmed.match(/^\d+[.)]\s+(.+)$/);
     const qMatch = trimmed.match(/^>\s*(.+)$/);
     if (!trimmed) {
       flushPara();
@@ -507,13 +657,22 @@ function renderMarkdownBlockHtml(rawText: string): string {
       flushList();
       const lvl = Math.min(hMatch[1].length + 1, 4);
       out.push(`<h${lvl}>${formatInlineMarkdownHtml(hMatch[2])}</h${lvl}>`);
-    } else if (lMatch) {
+    } else if (ulMatch) {
       flushPara();
-      if (!inList) {
+      if (listTag !== "ul") {
+        flushList();
         out.push("<ul>");
-        inList = true;
+        listTag = "ul";
       }
-      out.push(`<li>${formatInlineMarkdownHtml(lMatch[1])}</li>`);
+      out.push(`<li>${formatInlineMarkdownHtml(ulMatch[1])}</li>`);
+    } else if (olMatch) {
+      flushPara();
+      if (listTag !== "ol") {
+        flushList();
+        out.push("<ol>");
+        listTag = "ol";
+      }
+      out.push(`<li>${formatInlineMarkdownHtml(olMatch[1])}</li>`);
     } else {
       flushList();
       para.push(rawLine);
@@ -566,6 +725,32 @@ function makeSlug(rawTitle: string, fallbackIdx = 1): string {
     : `project-${fallbackIdx}-${Date.now().toString(36).slice(-4)}`;
 }
 
+export function computeProjectSyncSignature(proj: ProjectItem): string {
+  return JSON.stringify({
+    title: proj.title,
+    cover: proj.cover,
+    summary: proj.summary,
+    type: proj.type,
+    ownership: proj.ownership,
+    status: proj.status,
+    version: proj.version,
+    stack: proj.stack,
+    role: proj.role,
+    period: proj.period,
+    repo_url: proj.repo_url,
+    demo_url: proj.demo_url,
+    docs_url: proj.docs_url,
+    download_url: proj.download_url,
+    platform: proj.platform,
+    package_size: proj.package_size,
+    mirror_url: proj.mirror_url,
+    mirror_code: proj.mirror_code,
+    changelog: proj.changelog,
+    description: proj.description,
+    blocks: proj.blocks,
+  });
+}
+
 export async function syncProjectSinglePage(
   proj: ProjectItem,
   indexHint = 0
@@ -585,6 +770,11 @@ export async function syncProjectSinglePage(
     vcard_project_demo: proj.demo_url || "",
     vcard_project_docs: proj.docs_url || "",
     vcard_project_download: proj.download_url || "",
+    vcard_project_platform: proj.platform || "",
+    vcard_project_package_size: proj.package_size || "",
+    vcard_project_mirror_url: proj.mirror_url || "",
+    vcard_project_mirror_code: proj.mirror_code || "",
+    vcard_project_changelog: proj.changelog || "",
   };
 
   if (proj.page_name.trim()) {
@@ -740,4 +930,430 @@ export async function fetchSinglePages(): Promise<HaloSinglePageOption[]> {
     normalized.push({ name, title, slug, permalink });
   }
   return normalized;
+}
+
+export type AiUsageAdapterType =
+  | "standard"
+  | "openai"
+  | "oneapi"
+  | "openrouter"
+  | "csv";
+
+function normalizeDateString(raw: unknown): string {
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    const ms = raw > 1e12 ? raw : raw * 1000;
+    const d = new Date(ms);
+    if (!Number.isNaN(d.getTime())) {
+      return d.toISOString().slice(0, 10);
+    }
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    const isoMatch = trimmed.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (isoMatch) {
+      return `${isoMatch[1]}-${isoMatch[2].padStart(2, "0")}-${isoMatch[3].padStart(2, "0")}`;
+    }
+    const parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toISOString().slice(0, 10);
+    }
+  }
+  return "";
+}
+
+function normalizeModelFamily(raw: string): string {
+  const s = raw.trim();
+  if (!s) return "Other";
+  const lower = s.toLowerCase();
+  if (lower.includes("gemini") || lower.includes("google")) return "Gemini";
+  if (lower.includes("claude") || lower.includes("anthropic")) return "Claude";
+  if (lower.includes("反重力") || lower.includes("antigravity")) return "反重力";
+  if (lower.includes("opencode")) return "OpenCode";
+  if (lower.includes("cursor")) return "Cursor";
+  if (lower.includes("copilot")) return "Copilot";
+  if (lower.includes("grok") || lower.includes("xai")) return "Grok";
+  if (lower.includes("openrouter")) return "OpenRouter";
+  if (
+    lower.includes("codex") ||
+    lower.includes("gpt") ||
+    lower.includes("openai") ||
+    /\bo[134](?:-|$|\b)/.test(lower)
+  ) {
+    return "OpenAI / GPT";
+  }
+  if (lower.includes("deepseek") || lower.includes("深度求索")) return "DeepSeek";
+  if (lower.includes("qwen") || lower.includes("通义")) return "通义千问";
+  if (lower.includes("kimi") || lower.includes("moonshot")) return "Kimi";
+  if (lower.includes("glm") || lower.includes("zhipu") || lower.includes("智谱")) return "智谱 GLM";
+  if (lower.includes("doubao") || lower.includes("豆包") || lower.includes("火山")) return "豆包";
+  if (lower.includes("minimax")) return "MiniMax";
+  if (lower.includes("mistral")) return "Mistral";
+  if (lower.includes("llama")) return "Llama";
+  if (lower.includes("perplexity")) return "Perplexity";
+  if (lower.includes("siliconflow") || lower.includes("硅基")) return "硅基流动";
+  return s.length > 24 ? s.slice(0, 24) : s;
+}
+
+export function finalizeAiUsageDataset(
+  daysMap: Map<string, AiUsageDayEntry>,
+  currency = "USD"
+): AiUsageDataset {
+  const days = Array.from(daysMap.values())
+    .filter((d) => d.date && (d.tokens > 0 || d.requests > 0))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const modelTotals = new Map<string, { tokens: number; requests: number }>();
+  let totalTokens = 0;
+  let totalRequests = 0;
+  let totalCost = 0;
+
+  for (const day of days) {
+    totalTokens += day.tokens;
+    totalRequests += day.requests;
+    totalCost += day.cost;
+
+    if (day.models && Object.keys(day.models).length > 0) {
+      let bestName = day.top_model || "Other";
+      let bestVal = -1;
+      for (const [mName, mTokens] of Object.entries(day.models)) {
+        const cur = modelTotals.get(mName) ?? { tokens: 0, requests: 0 };
+        cur.tokens += mTokens;
+        modelTotals.set(mName, cur);
+        if (mTokens > bestVal) {
+          bestVal = mTokens;
+          bestName = mName;
+        }
+      }
+      day.top_model = bestName;
+    } else if (day.top_model) {
+      const fam = normalizeModelFamily(day.top_model);
+      day.top_model = fam;
+      const cur = modelTotals.get(fam) ?? { tokens: 0, requests: 0 };
+      cur.tokens += day.tokens || day.requests;
+      cur.requests += day.requests;
+      modelTotals.set(fam, cur);
+    }
+  }
+
+  const models: AiUsageModelSummary[] = Array.from(modelTotals.entries())
+    .map(([name, val]) => ({
+      name,
+      tokens: Math.round(val.tokens),
+      requests: Math.round(val.requests),
+    }))
+    .sort((a, b) => b.tokens - a.tokens)
+    .slice(0, 6);
+
+  // Compute active streak up to today or yesterday
+  const daySet = new Set(days.map((d) => d.date));
+  let streak = 0;
+  const cursor = new Date();
+  const todayStr = cursor.toISOString().slice(0, 10);
+  if (!daySet.has(todayStr)) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  while (daySet.has(cursor.toISOString().slice(0, 10))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  return {
+    updated_at: new Date().toISOString(),
+    currency,
+    summary: {
+      total_tokens: Math.round(totalTokens),
+      total_requests: Math.round(totalRequests),
+      total_cost: Number(totalCost.toFixed(2)),
+      active_days: days.length,
+      current_streak: streak,
+    },
+    models,
+    days: days.map((d) => ({
+      date: d.date,
+      tokens: Math.round(d.tokens),
+      requests: Math.round(d.requests),
+      cost: Number(d.cost.toFixed(4)),
+      top_model: d.top_model || "Gemini",
+      ...(d.models && Object.keys(d.models).length > 0 ? { models: d.models } : {}),
+    })),
+  };
+}
+
+function accumulateDay(
+  daysMap: Map<string, AiUsageDayEntry>,
+  date: string,
+  tokens: number,
+  requests: number,
+  cost: number,
+  modelRaw: string
+): void {
+  if (!date) return;
+  const model = normalizeModelFamily(modelRaw || "Gemini");
+  const existing = daysMap.get(date) ?? {
+    date,
+    tokens: 0,
+    requests: 0,
+    cost: 0,
+    top_model: model,
+    models: {},
+  };
+  existing.tokens += Math.max(0, Number.isFinite(tokens) ? tokens : 0);
+  existing.requests += Math.max(0, Number.isFinite(requests) ? requests : 0);
+  existing.cost += Math.max(0, Number.isFinite(cost) ? cost : 0);
+  existing.models = existing.models ?? {};
+  existing.models[model] =
+    (existing.models[model] ?? 0) + Math.max(1, Number.isFinite(tokens) ? tokens : requests);
+  daysMap.set(date, existing);
+}
+
+export function parseAiUsageInput(
+  rawText: string,
+  adapter: AiUsageAdapterType = "standard",
+  currency = "USD"
+): AiUsageDataset {
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    return finalizeAiUsageDataset(new Map(), currency);
+  }
+
+  const daysMap = new Map<string, AiUsageDayEntry>();
+
+  if (adapter === "csv" || (!trimmed.startsWith("{") && !trimmed.startsWith("["))) {
+    const lines = trimmed.replace(/\r\n/g, "\n").split("\n").filter((l) => l.trim());
+    if (lines.length < 2) {
+      throw new Error("CSV 内容至少需要包含表头与一行数据（例如：date,tokens,requests,cost,model）。");
+    }
+    const headers = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/^"|"$/g, ""));
+    const findIdx = (patterns: RegExp[]) =>
+      headers.findIndex((h) => patterns.some((re) => re.test(h)));
+    const dateIdx = findIdx([/date/, /day/, /time/, /日期/]);
+    const tokIdx = findIdx([/total.?token/, /token/, /用量/]);
+    const inTokIdx = findIdx([/input.?token|prompt.?token/]);
+    const outTokIdx = findIdx([/output.?token|completion.?token/]);
+    const reqIdx = findIdx([/request|count|calls|次数/]);
+    const costIdx = findIdx([/cost|usd|amount|spend|费用/]);
+    const modelIdx = findIdx([/model|provider|模型/]);
+
+    if (dateIdx < 0) {
+      throw new Error("CSV 表头未识别到日期列（需要 date / day / 日期 列）。");
+    }
+
+    for (let i = 1; i < lines.length; i += 1) {
+      const cols = lines[i].split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
+      const date = normalizeDateString(cols[dateIdx]);
+      if (!date) continue;
+      let tokens = tokIdx >= 0 ? Number(cols[tokIdx]) || 0 : 0;
+      if (tokens === 0 && (inTokIdx >= 0 || outTokIdx >= 0)) {
+        tokens =
+          (inTokIdx >= 0 ? Number(cols[inTokIdx]) || 0 : 0) +
+          (outTokIdx >= 0 ? Number(cols[outTokIdx]) || 0 : 0);
+      }
+      const requests = reqIdx >= 0 ? Number(cols[reqIdx]) || 1 : 1;
+      const cost = costIdx >= 0 ? Number(cols[costIdx]) || 0 : 0;
+      const model = modelIdx >= 0 ? cols[modelIdx] : "Gemini";
+      accumulateDay(daysMap, date, tokens, requests, cost, model);
+    }
+    return finalizeAiUsageDataset(daysMap, currency);
+  }
+
+  const parsed = JSON.parse(trimmed) as unknown;
+
+  // Standard format { days: [...] }
+  if (
+    parsed &&
+    typeof parsed === "object" &&
+    !Array.isArray(parsed) &&
+    Array.isArray((parsed as Record<string, unknown>).days)
+  ) {
+    const obj = parsed as Record<string, unknown>;
+    const rawDays = obj.days as Array<Record<string, unknown>>;
+    for (const d of rawDays) {
+      const date = normalizeDateString(d?.date);
+      if (!date) continue;
+      const tokens = Number(d?.tokens ?? 0) || 0;
+      const requests = Number(d?.requests ?? 0) || 0;
+      const cost = Number(d?.cost ?? 0) || 0;
+      const topModel = String(d?.top_model ?? d?.model ?? "Gemini");
+      if (d?.models && typeof d.models === "object") {
+        for (const [mKey, mVal] of Object.entries(d.models as Record<string, unknown>)) {
+          const mt = Number(mVal) || 0;
+          if (mt > 0) {
+            accumulateDay(daysMap, date, 0, 0, 0, mKey);
+            const target = daysMap.get(date);
+            if (target && target.models) {
+              target.models[normalizeModelFamily(mKey)] = mt;
+            }
+          }
+        }
+        const existing = daysMap.get(date) ?? {
+          date,
+          tokens: 0,
+          requests: 0,
+          cost: 0,
+          top_model: topModel,
+          models: {},
+        };
+        existing.tokens += tokens;
+        existing.requests += requests;
+        existing.cost += cost;
+        daysMap.set(date, existing);
+      } else {
+        accumulateDay(daysMap, date, tokens, requests, cost, topModel);
+      }
+    }
+    return finalizeAiUsageDataset(
+      daysMap,
+      typeof obj.currency === "string" ? obj.currency : currency
+    );
+  }
+
+  // Extract array payload from One-API / New-API / OpenRouter / generic list
+  let rows: Array<Record<string, unknown>> = [];
+  if (Array.isArray(parsed)) {
+    rows = parsed as Array<Record<string, unknown>>;
+  } else if (parsed && typeof parsed === "object") {
+    const obj = parsed as Record<string, unknown>;
+    const data = obj.data;
+    if (Array.isArray(data)) {
+      rows = data as Array<Record<string, unknown>>;
+    } else if (data && typeof data === "object" && Array.isArray((data as Record<string, unknown>).items)) {
+      rows = (data as Record<string, unknown>).items as Array<Record<string, unknown>>;
+    } else if (Array.isArray(obj.items)) {
+      rows = obj.items as Array<Record<string, unknown>>;
+    }
+  }
+
+  if (rows.length === 0) {
+    throw new Error("未在返回数据中识别到可用的日期记录数组（支持标准 JSON、One-API/New-API、OpenRouter 或 CSV）。");
+  }
+
+  for (const row of rows) {
+    const date = normalizeDateString(
+      row.date ?? row.start_time ?? row.created_at ?? row.timestamp ?? row.day ?? row.time
+    );
+    if (!date) continue;
+
+    // OpenAI /v1/organization/usage/completions bucket shape: { start_time, results: [...] }
+    if (Array.isArray(row.results)) {
+      for (const sub of row.results as Array<Record<string, unknown>>) {
+        const tokens =
+          (Number(sub.input_tokens ?? 0) || 0) +
+          (Number(sub.output_tokens ?? 0) || 0) +
+          (Number(sub.input_cached_tokens ?? 0) || 0);
+        const requests = Number(sub.num_model_requests ?? sub.requests ?? 0) || 0;
+        if (tokens <= 0 && requests <= 0) continue;
+        const model = String(sub.model ?? "OpenAI / GPT");
+        accumulateDay(daysMap, date, tokens, requests, 0, model);
+      }
+      continue;
+    }
+
+    if (adapter === "openai") {
+      const tokens =
+        (Number(row.input_tokens ?? 0) || 0) +
+        (Number(row.output_tokens ?? 0) || 0) +
+        (Number(row.input_cached_tokens ?? 0) || 0);
+      const requests = Number(row.num_model_requests ?? row.requests ?? 1) || 1;
+      const model = String(row.model ?? "OpenAI / GPT");
+      accumulateDay(daysMap, date, tokens, requests, 0, model);
+    } else if (adapter === "openrouter" || "usage" in row || "prompt_tokens" in row) {
+      const tokens =
+        Number(row.tokens ?? row.total_tokens ?? 0) ||
+        (Number(row.prompt_tokens ?? 0) + Number(row.completion_tokens ?? 0));
+      const requests = Number(row.requests ?? row.count ?? 1) || 1;
+      const cost =
+        Number(row.usage ?? row.cost ?? 0) ||
+        (typeof row.quota === "number" ? row.quota / 500000 : 0);
+      const model = String(row.model ?? row.model_name ?? row.provider_name ?? "Gemini");
+      accumulateDay(daysMap, date, tokens, requests, cost, model);
+    } else {
+      const tokens =
+        Number(row.tokens ?? row.total_tokens ?? row.token_used ?? 0) ||
+        (Number(row.prompt_tokens ?? 0) + Number(row.completion_tokens ?? 0));
+      const requests = Number(row.requests ?? row.count ?? row.call_count ?? 1) || 1;
+      const cost =
+        Number(row.cost ?? 0) ||
+        (typeof row.quota === "number" ? row.quota / 500000 : 0);
+      const model = String(row.model_name ?? row.model ?? row.top_model ?? "Gemini");
+      accumulateDay(daysMap, date, tokens, requests, cost, model);
+    }
+  }
+
+  return finalizeAiUsageDataset(daysMap, currency);
+}
+
+export function mergeAiUsageDatasets(
+  base: AiUsageDataset | null,
+  incoming: AiUsageDataset
+): AiUsageDataset {
+  const daysMap = new Map<string, AiUsageDayEntry>();
+  const ingest = (ds: AiUsageDataset | null) => {
+    if (!ds || !Array.isArray(ds.days)) return;
+    for (const d of ds.days) {
+      if (d.models && Object.keys(d.models).length > 0) {
+        const cur = daysMap.get(d.date) ?? {
+          date: d.date,
+          tokens: 0,
+          requests: 0,
+          cost: 0,
+          top_model: d.top_model || "Gemini",
+          models: {},
+        };
+        cur.tokens += d.tokens || 0;
+        cur.requests += d.requests || 0;
+        cur.cost += d.cost || 0;
+        cur.models = cur.models ?? {};
+        for (const [m, v] of Object.entries(d.models)) {
+          cur.models[m] = (cur.models[m] ?? 0) + (Number(v) || 0);
+        }
+        daysMap.set(d.date, cur);
+      } else {
+        accumulateDay(daysMap, d.date, d.tokens, d.requests, d.cost, d.top_model);
+      }
+    }
+  };
+  ingest(base);
+  ingest(incoming);
+  return finalizeAiUsageDataset(daysMap, incoming.currency || base?.currency || "USD");
+}
+
+export async function fetchExternalAiUsage(
+  endpointUrl: string,
+  token: string,
+  adapter: AiUsageAdapterType,
+  currency = "USD"
+): Promise<AiUsageDataset> {
+  let url = endpointUrl.trim();
+  if (adapter === "openai" && !url) {
+    const startSec = Math.floor(Date.now() / 1000) - 90 * 86400;
+    url = `https://api.openai.com/v1/organization/usage/completions?start_time=${startSec}&bucket_width=1d&group_by=model&limit=31`;
+  } else if (adapter === "openai" && url && !url.includes("start_time=")) {
+    const startSec = Math.floor(Date.now() / 1000) - 90 * 86400;
+    const sep = url.includes("?") ? "&" : "?";
+    url = `${url}${sep}start_time=${startSec}&bucket_width=1d&group_by=model&limit=31`;
+  } else if (adapter === "openrouter" && !url) {
+    url = "https://openrouter.ai/api/v1/activity";
+  } else if (adapter === "oneapi" && url && !url.includes("/api/")) {
+    url = `${url.replace(/\/+$/, "")}/api/data/self`;
+  }
+
+  if (!url) throw new Error("请先填写接口或站点地址");
+  const headers: Record<string, string> = {
+    Accept: "application/json, text/csv, text/plain;q=0.9",
+  };
+  if (token.trim()) {
+    headers.Authorization = token.trim().startsWith("Bearer ")
+      ? token.trim()
+      : `Bearer ${token.trim()}`;
+  }
+  const resp = await fetch(url, {
+    method: "GET",
+    headers,
+    mode: "cors",
+  });
+  if (!resp.ok) {
+    throw new Error(`接口返回 HTTP ${resp.status} ${resp.statusText}`);
+  }
+  const text = await resp.text();
+  return parseAiUsageInput(text, adapter, currency);
 }

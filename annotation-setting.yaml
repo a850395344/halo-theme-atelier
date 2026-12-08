@@ -41,6 +41,8 @@ spec:
           value: "维护中"
         - label: "开发中"
           value: "开发中"
+        - label: "暂停中"
+          value: "暂停中"
         - label: "已归档"
           value: "已归档"
       help: "标识项目当前的开发或维护状态；为空时不渲染。"
@@ -113,3 +115,33 @@ spec:
       value: ""
       placeholder: "https://..."
       help: "填写有效链接后将显示“下载软件”按钮；留空则隐藏。"
+
+    - $formkit: text
+      name: vcard_project_platform
+      label: "适用系统 / 平台（可选）"
+      value: ""
+      placeholder: "例如：Windows 10/11 x64"
+
+    - $formkit: text
+      name: vcard_project_package_size
+      label: "安装包体积（可选）"
+      value: ""
+      placeholder: "例如：42.5 MB"
+
+    - $formkit: text
+      name: vcard_project_mirror_url
+      label: "备用 / 网盘下载地址（可选）"
+      value: ""
+      placeholder: "https://..."
+
+    - $formkit: text
+      name: vcard_project_mirror_code
+      label: "网盘提取码（可选）"
+      value: ""
+      placeholder: "例如：a8k2"
+
+    - $formkit: textarea
+      name: vcard_project_changelog
+      label: "版本更新日志（可选，支持 Markdown）"
+      value: ""
+      rows: 4

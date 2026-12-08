@@ -11,17 +11,30 @@ import {
 } from "vue";
 import AttachmentPickerModal from "../components/AttachmentPickerModal.vue";
 import {
+  GLOBAL_AI_PROVIDERS,
+  parseHumanTokenCount,
+  resolveAiProviderPreset,
+  type AiProviderPreset,
+} from "../api/aiProviders";
+import {
+  computeProjectSyncSignature,
   createDefaultConfig,
+  fetchExternalAiUsage,
   fetchSinglePages,
   fetchThemeActivationState,
   fetchThemeJsonConfig,
+  finalizeAiUsageDataset,
+  mergeAiUsageDatasets,
   normalizeConfig,
+  parseAiUsageInput,
   saveThemeJsonConfig,
   syncProjectSinglePage,
   THEME_NAME,
   uploadAttachmentFile,
+  type AiUsageAdapterType,
 } from "../api/themeConfig";
 import type {
+  AiUsageDataset,
   AppearanceConfig,
   HaloSinglePageOption,
   ProjectItem,
@@ -47,6 +60,7 @@ type TabKey =
   | "sites"
   | "projects"
   | "skills"
+  | "ai_usage"
   | "timeline"
   | "contact"
   | "appearance";
@@ -76,9 +90,86 @@ const siteCategoryFilter = ref<string>("__all__");
 const siteSearch = ref("");
 const expandedProjects = ref<Record<number, boolean>>({ 0: true });
 const syncingPageIdx = ref<number | null>(null);
+const syncedProjectSignatures = ref<Record<string, string>>({});
 const uploadingPkgIdx = ref<number | null>(null);
 const packageUploadIdx = ref<number | null>(null);
 const packageInputRef = ref<HTMLInputElement | null>(null);
+
+type DragGroupKey = "sites" | "projects" | "skills" | "timeline";
+const dragState = reactive<{
+  group: DragGroupKey | null;
+  fromIndex: number | null;
+  overIndex: number | null;
+}>({
+  group: null,
+  fromIndex: null,
+  overIndex: null,
+});
+
+function captureProjectSignatures(items: ProjectItem[]) {
+  const next: Record<string, string> = {};
+  for (const proj of items) {
+    const key = proj.page_name.trim();
+    if (key) {
+      next[key] = computeProjectSyncSignature(proj);
+    }
+  }
+  syncedProjectSignatures.value = next;
+}
+
+function isLinkedPageOutOfSync(proj: ProjectItem): boolean {
+  const key = proj.page_name.trim();
+  if (!key) return false;
+  return syncedProjectSignatures.value[key] !== computeProjectSyncSignature(proj);
+}
+
+function onDragStart(group: DragGroupKey, index: number, event: DragEvent) {
+  dragState.group = group;
+  dragState.fromIndex = index;
+  dragState.overIndex = index;
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", String(index));
+  }
+}
+
+function onDragOver(group: DragGroupKey, index: number, event: DragEvent) {
+  if (dragState.group !== group || dragState.fromIndex === null) return;
+  event.preventDefault();
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = "move";
+  }
+  dragState.overIndex = index;
+}
+
+function onDrop<T>(group: DragGroupKey, list: T[], toIndex: number, event: DragEvent) {
+  event.preventDefault();
+  if (
+    dragState.group !== group ||
+    dragState.fromIndex === null ||
+    dragState.fromIndex === toIndex
+  ) {
+    onDragEnd();
+    return;
+  }
+  const from = dragState.fromIndex;
+  const [moved] = list.splice(from, 1);
+  list.splice(toIndex, 0, moved);
+  if (group === "projects") {
+    const wasExpanded = Boolean(expandedProjects.value[from]);
+    const nextExpanded: Record<number, boolean> = {};
+    nextExpanded[toIndex] = wasExpanded;
+    expandedProjects.value = nextExpanded;
+  }
+  markDirty();
+  onDragEnd();
+}
+
+function onDragEnd() {
+  dragState.group = null;
+  dragState.fromIndex = null;
+  dragState.overIndex = null;
+}
 
 const pickerState = reactive<{
   open: boolean;
@@ -93,6 +184,283 @@ const pickerState = reactive<{
 });
 
 const importInputRef = ref<HTMLInputElement | null>(null);
+const aiFileInputRef = ref<HTMLInputElement | null>(null);
+const aiFileImportMode = ref<"merge" | "replace">("merge");
+const aiTestingPublicUrl = ref(false);
+
+const AI_LOCAL_SYNC_KEY = "zyyo-admin-ai-token-sync-v1";
+const aiTokenSync = reactive<{
+  adapter: AiUsageAdapterType;
+  endpoint: string;
+  token: string;
+  rememberInBrowser: boolean;
+  syncing: boolean;
+}>({
+  adapter: "oneapi",
+  endpoint: "",
+  token: "",
+  rememberInBrowser: true,
+  syncing: false,
+});
+
+const todayIsoString = new Date().toISOString().slice(0, 10);
+const aiQuickEntry = reactive({
+  date: todayIsoString,
+  tokens: "",
+  requests: "",
+  cost: "",
+  model: "Gemini",
+});
+
+const aiSelectedProviderId = ref<string>("gemini");
+const aiSelectedProvider = computed<AiProviderPreset>(
+  () =>
+    GLOBAL_AI_PROVIDERS.find((p) => p.id === aiSelectedProviderId.value) ??
+    GLOBAL_AI_PROVIDERS[0]
+);
+
+function selectAiProvider(provider: AiProviderPreset) {
+  aiSelectedProviderId.value = provider.id;
+  aiQuickEntry.model = provider.shortName;
+  if (provider.supportsKeySync && provider.adapter) {
+    aiTokenSync.adapter = provider.adapter;
+    if (provider.defaultEndpoint) {
+      aiTokenSync.endpoint = provider.defaultEndpoint;
+    } else if (provider.adapter === "oneapi" && aiTokenSync.endpoint.includes("openai.com")) {
+      aiTokenSync.endpoint = "";
+    }
+  }
+}
+
+const aiRecentDays = computed(() => {
+  const snap = parseCurrentAiSnapshot();
+  if (!snap || !Array.isArray(snap.days)) return [];
+  return [...snap.days]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 12);
+});
+
+function removeAiDayRecord(dateStr: string) {
+  const snap = parseCurrentAiSnapshot();
+  if (!snap) return;
+  const daysMap = new Map(
+    snap.days
+      .filter((d) => d.date !== dateStr)
+      .map((d) => [d.date, d] as const)
+  );
+  const next = finalizeAiUsageDataset(daysMap, snap.currency || form.value.ai_usage.currency || "USD");
+  form.value.ai_usage.snapshot_json =
+    next.days.length > 0 ? JSON.stringify(next, null, 2) : "";
+  markDirty();
+  notify(`已删除 ${dateStr} 的用量记录`);
+}
+
+function loadLocalAiSyncPrefs() {
+  try {
+    const raw = window.localStorage.getItem(AI_LOCAL_SYNC_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Partial<typeof aiTokenSync>;
+    if (parsed.adapter) aiTokenSync.adapter = parsed.adapter;
+    if (typeof parsed.endpoint === "string") aiTokenSync.endpoint = parsed.endpoint;
+    if (typeof parsed.token === "string") aiTokenSync.token = parsed.token;
+    aiTokenSync.rememberInBrowser = parsed.rememberInBrowser !== false;
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function saveLocalAiSyncPrefs() {
+  try {
+    if (!aiTokenSync.rememberInBrowser) {
+      window.localStorage.removeItem(AI_LOCAL_SYNC_KEY);
+      return;
+    }
+    window.localStorage.setItem(
+      AI_LOCAL_SYNC_KEY,
+      JSON.stringify({
+        adapter: aiTokenSync.adapter,
+        endpoint: aiTokenSync.endpoint,
+        token: aiTokenSync.token,
+        rememberInBrowser: true,
+      })
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function parseCurrentAiSnapshot(): AiUsageDataset | null {
+  const raw = form.value.ai_usage.snapshot_json.trim();
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as AiUsageDataset;
+    if (parsed && Array.isArray(parsed.days)) return parsed;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+const aiSnapshotStats = computed(() => {
+  const snap = parseCurrentAiSnapshot();
+  if (!snap) return null;
+  const totalTokens = snap.days.reduce((sum, d) => sum + (d.tokens || 0), 0);
+  const totalRequests = snap.days.reduce((sum, d) => sum + (d.requests || 0), 0);
+  const models = (snap.models ?? []).map((m) => m.name).slice(0, 4);
+  return {
+    daysCount: snap.days.length,
+    totalTokens,
+    totalRequests,
+    models,
+    updatedAt: snap.updated_at ? snap.updated_at.slice(0, 16).replace("T", " ") : "",
+  };
+});
+
+function formatCompactTokensAdmin(val: number): string {
+  if (!Number.isFinite(val) || val <= 0) return "0";
+  if (val >= 1e9) return `${(val / 1e9).toFixed(2)}B`;
+  if (val >= 1e6) return `${(val / 1e6).toFixed(2)}M`;
+  if (val >= 1e3) return `${(val / 1e3).toFixed(1)}K`;
+  return String(Math.round(val));
+}
+
+async function handleAiTokenSync(mode: "replace" | "merge") {
+  if (!aiTokenSync.endpoint.trim()) {
+    notify("请先填写 AI 统计接口 URL", "error");
+    return;
+  }
+  saveLocalAiSyncPrefs();
+  aiTokenSync.syncing = true;
+  try {
+    const incoming = await fetchExternalAiUsage(
+      aiTokenSync.endpoint,
+      aiTokenSync.token,
+      aiTokenSync.adapter,
+      form.value.ai_usage.currency || "USD"
+    );
+    const next =
+      mode === "merge"
+        ? mergeAiUsageDatasets(parseCurrentAiSnapshot(), incoming)
+        : incoming;
+    form.value.ai_usage.snapshot_json = JSON.stringify(next, null, 2);
+    markDirty();
+    notify(
+      `同步成功：${mode === "merge" ? "合并后" : ""}共 ${next.days.length} 天记录（Token 仅存本地浏览器，未泄露到公开配置）`
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "同步失败";
+    notify(
+      `拉取失败：${msg}（若目标站点未允许跨域 CORS，可通过 Nginx/Cloudflare Worker 转发或导出 CSV/JSON 导入）`,
+      "error"
+    );
+  } finally {
+    aiTokenSync.syncing = false;
+  }
+}
+
+async function handleTestPublicDataUrl() {
+  const url = form.value.ai_usage.data_url.trim();
+  if (!url) {
+    notify("请先填写只读远程统计 JSON 地址", "error");
+    return;
+  }
+  aiTestingPublicUrl.value = true;
+  try {
+    const ds = await fetchExternalAiUsage(
+      url,
+      "",
+      "standard",
+      form.value.ai_usage.currency || "USD"
+    );
+    notify(
+      `连接成功：识别到 ${ds.days.length} 天数据，累计 ${formatCompactTokensAdmin(ds.summary?.total_tokens ?? 0)} Tokens`
+    );
+  } catch (err) {
+    notify(
+      err instanceof Error ? `远程 JSON 测试失败：${err.message}` : "远程 JSON 测试失败",
+      "error"
+    );
+  } finally {
+    aiTestingPublicUrl.value = false;
+  }
+}
+
+function handleAiQuickAdd() {
+  const date = aiQuickEntry.date.trim();
+  const tokens = parseHumanTokenCount(aiQuickEntry.tokens);
+  const requests = Math.max(0, Number(aiQuickEntry.requests) || 0);
+  const cost = Math.max(0, Number(aiQuickEntry.cost) || 0);
+  const model = aiQuickEntry.model.trim() || aiSelectedProvider.value.shortName || "Gemini";
+  if (!date || (tokens <= 0 && requests <= 0)) {
+    notify("请填写日期，且 Token（支持 1.5M / 500K）或调用次数至少填一项大于 0", "error");
+    return;
+  }
+  const incoming = finalizeAiUsageDataset(
+    new Map([
+      [
+        date,
+        {
+          date,
+          tokens,
+          requests: requests || 1,
+          cost,
+          top_model: model,
+          models: { [model]: tokens || requests || 1 },
+        },
+      ],
+    ]),
+    form.value.ai_usage.currency || "USD"
+  );
+  const merged = mergeAiUsageDatasets(parseCurrentAiSnapshot(), incoming);
+  form.value.ai_usage.snapshot_json = JSON.stringify(merged, null, 2);
+  aiQuickEntry.tokens = "";
+  aiQuickEntry.requests = "";
+  aiQuickEntry.cost = "";
+  markDirty();
+  notify(`已累加 ${date}（${model} · ${formatCompactTokensAdmin(tokens)} Tokens）到热力图`);
+}
+
+function triggerAiFileImport(mode: "merge" | "replace") {
+  aiFileImportMode.value = mode;
+  aiFileInputRef.value?.click();
+}
+
+async function handleAiImportFile(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const isCsv = file.name.toLowerCase().endsWith(".csv");
+    const incoming = parseAiUsageInput(
+      text,
+      isCsv ? "csv" : "standard",
+      form.value.ai_usage.currency || "USD"
+    );
+    const next =
+      aiFileImportMode.value === "merge"
+        ? mergeAiUsageDatasets(parseCurrentAiSnapshot(), incoming)
+        : incoming;
+    form.value.ai_usage.snapshot_json = JSON.stringify(next, null, 2);
+    markDirty();
+    notify(
+      `已导入「${file.name}」：共 ${next.days.length} 天记录（${aiFileImportMode.value === "merge" ? "已按日期合并累加" : "已覆盖快照"}）`
+    );
+  } catch (err) {
+    notify(
+      err instanceof Error ? `导入失败：${err.message}` : "导入失败，请检查 JSON/CSV 格式",
+      "error"
+    );
+  } finally {
+    input.value = "";
+  }
+}
+
+function clearAiSnapshot() {
+  form.value.ai_usage.snapshot_json = "";
+  markDirty();
+  notify("已清空本地 AI 用量快照");
+}
 
 const presetOptions: Array<{
   id: ThemePreset;
@@ -177,7 +545,7 @@ const projectTypeOptions = [
 
 const projectOwnershipOptions = ["原创项目", "二开项目", ""];
 
-const projectStatusOptions = ["已发布", "维护中", "开发中", "已归档", ""];
+const projectStatusOptions = ["已发布", "维护中", "开发中", "暂停中", "已归档", ""];
 
 const tabs = computed(() => [
   { key: "profile" as const, label: "个人与欢迎区", count: form.value.profile.tags.length, hiddenFlag: false },
@@ -185,6 +553,12 @@ const tabs = computed(() => [
   { key: "sites" as const, label: "站点导航", count: form.value.sites.items.length, hiddenFlag: !form.value.appearance.show_sites },
   { key: "projects" as const, label: "软件作品集", count: form.value.projects.items.length, hiddenFlag: !form.value.appearance.show_projects },
   { key: "skills" as const, label: "技能栈", count: form.value.skills.items.length, hiddenFlag: !form.value.appearance.show_skills },
+  {
+    key: "ai_usage" as const,
+    label: "AI 用量",
+    count: aiSnapshotStats.value ? aiSnapshotStats.value.daysCount : null,
+    hiddenFlag: !form.value.appearance.show_ai_usage,
+  },
   { key: "timeline" as const, label: "履历时间线", count: form.value.timeline.items.length, hiddenFlag: !form.value.appearance.show_timeline },
   { key: "contact" as const, label: "联系与支持", count: null, hiddenFlag: !form.value.appearance.show_contact },
   { key: "appearance" as const, label: "外观与壁纸", count: null, hiddenFlag: false },
@@ -238,12 +612,36 @@ async function performSave(silent = false) {
   errorBanner.value = "";
   try {
     const saved = await saveThemeJsonConfig(form.value);
+
+    // Auto-sync any linked Halo SinglePage whose project data changed
+    let syncedPagesCount = 0;
+    const projectItems = form.value.projects.items;
+    for (let i = 0; i < projectItems.length; i += 1) {
+      const proj = projectItems[i];
+      const pageKey = proj.page_name.trim();
+      if (!pageKey || !proj.title.trim()) continue;
+      const sig = computeProjectSyncSignature(proj);
+      if (syncedProjectSignatures.value[pageKey] !== sig) {
+        try {
+          const res = await syncProjectSinglePage(proj, i);
+          syncedProjectSignatures.value[res.pageName] = sig;
+          syncedPagesCount += 1;
+        } catch {
+          // Non-fatal: keep dirty signature so user sees pending badge
+        }
+      }
+    }
+
     if (!silent) {
       hydrated.value = false;
       form.value = saved;
       await nextTick();
       hydrated.value = true;
-      notify("主页配置已保存并立即生效");
+      notify(
+        syncedPagesCount > 0
+          ? `主页配置已保存，并已自动同步 ${syncedPagesCount} 个关联二级页`
+          : "主页配置已保存并立即生效"
+      );
     }
     dirty.value = false;
     autoSaveState.value = "saved";
@@ -307,6 +705,7 @@ async function loadAll() {
     ]);
     Object.assign(themeState, status);
     form.value = config;
+    captureProjectSignatures(config.projects.items);
     singlePages.value = pages;
     dirty.value = false;
     autoSaveState.value = "idle";
@@ -402,6 +801,7 @@ function addProjectItem() {
     title: "",
     slug: `project-${newIndex + 1}-${Date.now().toString(36).slice(-3)}`,
     visible: true,
+    featured: false,
     cover: "",
     summary: "",
     type: "开源软件",
@@ -415,6 +815,11 @@ function addProjectItem() {
     demo_url: "",
     docs_url: "",
     download_url: "",
+    platform: "",
+    package_size: "",
+    mirror_url: "",
+    mirror_code: "",
+    changelog: "",
     description: "",
     blocks: [],
     page_name: "",
@@ -481,6 +886,7 @@ async function handleSyncSinglePage(proj: ProjectItem, idx: number) {
     const res = await syncProjectSinglePage(proj, idx);
     proj.page_name = res.pageName;
     proj.slug = res.slug;
+    syncedProjectSignatures.value[res.pageName] = computeProjectSyncSignature(proj);
     singlePages.value = await fetchSinglePages().catch(() => singlePages.value);
     markDirty();
     notify(`已生成并发布独立二级页面：${res.permalink}`);
@@ -590,6 +996,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 onMounted(() => {
+  loadLocalAiSyncPrefs();
   loadAll();
   window.addEventListener("keydown", onKeydown);
 });
@@ -636,6 +1043,15 @@ onBeforeUnmount(() => {
   if (autoSaveTimer) window.clearTimeout(autoSaveTimer);
 });
 
+function statusTagClass(status: string): string {
+  if (status === "已发布") return "is-st-released";
+  if (status === "维护中") return "is-st-active";
+  if (status === "开发中") return "is-st-wip";
+  if (status === "暂停中") return "is-st-paused";
+  if (status === "已归档") return "is-st-archived";
+  return "";
+}
+
 function setAppearanceField<K extends keyof AppearanceConfig>(
   key: K,
   value: AppearanceConfig[K]
@@ -647,91 +1063,113 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
 
 <template>
   <div class="zyyo-admin" :class="{ 'is-embedded': props.embedded }">
-    <header class="zyyo-topbar">
-      <div class="zyyo-topbar__title">
-        <div class="zyyo-topbar__badges">
-          <h2>个人项目主题控制台</h2>
-          <span
-            class="zyyo-status-pill"
-            :class="themeState.activated ? 'is-active' : 'is-inactive'"
-          >
-            {{ themeState.activated ? "主题已启用" : "主题未激活" }}
-          </span>
-          <span v-if="themeState.version" class="zyyo-version-pill">
-            v{{ themeState.version }}
-          </span>
-          <span
-            v-if="autoSaveState === 'saving'"
-            class="zyyo-autosave-pill is-saving"
-          >
-            正在自动保存...
-          </span>
-          <span
-            v-else-if="autoSaveState === 'saved'"
-            class="zyyo-autosave-pill is-saved"
-          >
-            ✓ 已自动保存 {{ lastSavedAt }}
-          </span>
-          <span v-else-if="dirty" class="zyyo-dirty-pill">待保存...</span>
+    <div class="zyyo-sticky-dock">
+      <header class="zyyo-topbar">
+        <div class="zyyo-topbar__title">
+          <div class="zyyo-topbar__badges">
+            <span class="zyyo-brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 32 20" width="20" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M8.5 16C4.4 16 1.5 13.3 1.5 10C1.5 6.7 4.4 4 8.5 4C13.6 4 18.4 16 23.5 16C27.6 16 30.5 13.3 30.5 10C30.5 6.7 27.6 4 23.5 4C18.4 4 13.6 16 8.5 16Z"></path>
+              </svg>
+            </span>
+            <h2>主页管理</h2>
+            <span
+              class="zyyo-status-pill"
+              :class="themeState.activated ? 'is-active' : 'is-inactive'"
+            >
+              {{ themeState.activated ? "已启用" : "未激活" }}
+            </span>
+            <span v-if="themeState.version" class="zyyo-version-pill">
+              v{{ themeState.version }}
+            </span>
+            <span
+              v-if="autoSaveState === 'saving'"
+              class="zyyo-autosave-pill is-saving"
+            >
+              自动保存中...
+            </span>
+            <span
+              v-else-if="autoSaveState === 'saved'"
+              class="zyyo-autosave-pill is-saved"
+            >
+              ✓ 已同步 {{ lastSavedAt }}
+            </span>
+            <span v-else-if="dirty" class="zyyo-dirty-pill">待保存</span>
+          </div>
         </div>
-        <p>
-          所有编辑将自动实时保存至 Halo（无需手动点保存），点击「预览前台 ↗」即可查看最新效果。
-        </p>
-      </div>
 
-      <div class="zyyo-topbar__actions">
-        <input
-          ref="importInputRef"
-          type="file"
-          accept="application/json"
-          hidden
-          @change="handleImportFile"
-        />
+        <div class="zyyo-topbar__actions">
+          <input
+            ref="importInputRef"
+            type="file"
+            accept="application/json"
+            hidden
+            @change="handleImportFile"
+          />
+          <button
+            type="button"
+            class="zyyo-btn zyyo-btn--ghost"
+            :disabled="loading"
+            @click="loadAll"
+          >
+            刷新
+          </button>
+          <button
+            type="button"
+            class="zyyo-btn zyyo-btn--ghost"
+            @click="triggerImportJson"
+          >
+            导入
+          </button>
+          <button
+            type="button"
+            class="zyyo-btn zyyo-btn--ghost"
+            @click="exportConfigJson"
+          >
+            导出
+          </button>
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="zyyo-btn zyyo-btn--ghost"
+          >
+            预览前台 ↗
+          </a>
+          <button
+            type="button"
+            class="zyyo-btn zyyo-btn--primary"
+            :disabled="loading || saving"
+            @click="handleSave"
+          >
+            {{ saving ? "保存中..." : "保存并应用" }}
+          </button>
+        </div>
+      </header>
+
+      <nav class="zyyo-tabs" aria-label="主页管理分区">
         <button
+          v-for="tab in tabs"
+          :key="tab.key"
           type="button"
-          class="zyyo-btn zyyo-btn--ghost"
-          :disabled="loading"
-          @click="loadAll"
+          class="zyyo-tab"
+          :class="{ 'is-active': activeTab === tab.key }"
+          @click="activeTab = tab.key"
         >
-          刷新
+          <span>{{ tab.label }}</span>
+          <span v-if="tab.count !== null" class="zyyo-tab__count">
+            {{ tab.count }}
+          </span>
+          <span v-if="tab.hiddenFlag" class="zyyo-tab__hidden">隐藏</span>
         </button>
-        <button
-          type="button"
-          class="zyyo-btn zyyo-btn--ghost"
-          @click="triggerImportJson"
-        >
-          导入 JSON
-        </button>
-        <button
-          type="button"
-          class="zyyo-btn zyyo-btn--ghost"
-          @click="exportConfigJson"
-        >
-          导出 JSON
-        </button>
-        <a
-          href="/"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="zyyo-btn zyyo-btn--ghost"
-        >
-          预览前台 ↗
-        </a>
-        <button
-          type="button"
-          class="zyyo-btn zyyo-btn--primary"
-          :disabled="loading || saving"
-          @click="handleSave"
-        >
-          {{ saving ? "保存中..." : "保存并应用" }}
-        </button>
-      </div>
-    </header>
+      </nav>
+    </div>
 
     <div
       v-if="toastMessage"
       class="zyyo-toast"
       :class="toastKind === 'error' ? 'is-error' : 'is-success'"
+      role="status"
     >
       {{ toastMessage }}
     </div>
@@ -743,23 +1181,6 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
         重试
       </button>
     </div>
-
-    <nav class="zyyo-tabs" aria-label="主页管理分区">
-      <button
-        v-for="tab in tabs"
-        :key="tab.key"
-        type="button"
-        class="zyyo-tab"
-        :class="{ 'is-active': activeTab === tab.key }"
-        @click="activeTab = tab.key"
-      >
-        <span>{{ tab.label }}</span>
-        <span v-if="tab.count !== null" class="zyyo-tab__count">
-          {{ tab.count }}
-        </span>
-        <span v-if="tab.hiddenFlag" class="zyyo-tab__hidden">已隐藏</span>
-      </button>
-    </nav>
 
     <div v-if="loading" class="zyyo-loading-box">
       正在从 Halo 加载个人主页配置...
@@ -1230,9 +1651,24 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
               v-for="{ item, idx } in filteredSiteEntries"
               :key="idx"
               class="zyyo-subcard"
+              :class="{
+                'is-dragging': dragState.group === 'sites' && dragState.fromIndex === idx,
+                'is-drag-over': dragState.group === 'sites' && dragState.overIndex === idx && dragState.fromIndex !== idx,
+              }"
+              @dragover="onDragOver('sites', idx, $event)"
+              @drop="onDrop('sites', form.sites.items, idx, $event)"
             >
               <div class="zyyo-subcard__head">
                 <div class="zyyo-subcard__title">
+                  <span
+                    class="zyyo-drag-handle"
+                    draggable="true"
+                    title="按住拖拽排序"
+                    @dragstart="onDragStart('sites', idx, $event)"
+                    @dragend="onDragEnd"
+                  >
+                    ⋮⋮
+                  </span>
                   <span class="zyyo-index-badge">#{{ idx + 1 }}</span>
                   <img
                     v-if="item.icon_url"
@@ -1478,26 +1914,53 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
             v-for="(proj, idx) in form.projects.items"
             :key="idx"
             class="zyyo-subcard"
+            :class="{
+              'is-dragging': dragState.group === 'projects' && dragState.fromIndex === idx,
+              'is-drag-over': dragState.group === 'projects' && dragState.overIndex === idx && dragState.fromIndex !== idx,
+            }"
+            @dragover="onDragOver('projects', idx, $event)"
+            @drop="onDrop('projects', form.projects.items, idx, $event)"
           >
             <div class="zyyo-subcard__head">
-              <button
-                type="button"
-                class="zyyo-collapse-trigger"
-                @click="toggleProjectExpand(idx)"
-              >
-                <span class="zyyo-index-badge">#{{ idx + 1 }}</span>
-                <strong>{{ proj.title || "未命名软件项目" }}</strong>
-                <span v-if="proj.type" class="zyyo-mini-tag">{{ proj.type }}</span>
-                <span v-if="proj.ownership" class="zyyo-mini-tag">{{ proj.ownership }}</span>
-                <span v-if="proj.status" class="zyyo-mini-tag">{{ proj.status }}</span>
-                <span v-if="proj.version" class="zyyo-mini-tag">{{ proj.version }}</span>
+              <div class="zyyo-subcard__title-wrap">
                 <span
-                  class="zyyo-mini-tag"
-                  :class="proj.visible ? 'is-on' : 'is-off'"
+                  class="zyyo-drag-handle"
+                  draggable="true"
+                  title="按住拖拽调整项目顺序"
+                  @dragstart="onDragStart('projects', idx, $event)"
+                  @dragend="onDragEnd"
                 >
-                  {{ proj.visible ? "主页展示" : "已隐藏" }}
+                  ⋮⋮
                 </span>
-              </button>
+                <button
+                  type="button"
+                  class="zyyo-collapse-trigger"
+                  @click="toggleProjectExpand(idx)"
+                >
+                  <span class="zyyo-index-badge">#{{ idx + 1 }}</span>
+                  <strong>{{ proj.title || "未命名软件项目" }}</strong>
+                  <span v-if="proj.featured" class="zyyo-mini-tag is-featured">★ 精选</span>
+                  <span v-if="proj.type" class="zyyo-mini-tag">{{ proj.type }}</span>
+                  <span v-if="proj.ownership" class="zyyo-mini-tag">{{ proj.ownership }}</span>
+                  <span
+                    v-if="proj.status"
+                    class="zyyo-mini-tag"
+                    :class="statusTagClass(proj.status)"
+                  >
+                    {{ proj.status }}
+                  </span>
+                  <span v-if="proj.version" class="zyyo-mini-tag">{{ proj.version }}</span>
+                  <span
+                    class="zyyo-mini-tag"
+                    :class="proj.visible ? 'is-on' : 'is-off'"
+                  >
+                    {{ proj.visible ? "主页展示" : "已隐藏" }}
+                  </span>
+                  <span v-if="isLinkedPageOutOfSync(proj)" class="zyyo-mini-tag is-warn">
+                    二级页待同步
+                  </span>
+                </button>
+              </div>
 
               <div class="zyyo-row-actions">
                 <button
@@ -1715,13 +2178,62 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
                 </div>
               </div>
 
+              <div class="zyyo-form-2col">
+                <div class="zyyo-field">
+                  <label class="zyyo-label">适用系统 / 平台（可选）</label>
+                  <input
+                    v-model="proj.platform"
+                    type="text"
+                    class="zyyo-input"
+                    placeholder="例如：Windows 10/11 x64"
+                  />
+                </div>
+                <div class="zyyo-field">
+                  <label class="zyyo-label">安装包体积（可选）</label>
+                  <input
+                    v-model="proj.package_size"
+                    type="text"
+                    class="zyyo-input"
+                    placeholder="例如：42.5 MB"
+                  />
+                </div>
+                <div class="zyyo-field">
+                  <label class="zyyo-label">备用 / 网盘下载地址（可选）</label>
+                  <input
+                    v-model="proj.mirror_url"
+                    type="text"
+                    class="zyyo-input"
+                    placeholder="例如：夸克 / 百度 / 蓝奏云分享链接"
+                  />
+                </div>
+                <div class="zyyo-field">
+                  <label class="zyyo-label">网盘提取码（可选，前台支持一键复制）</label>
+                  <input
+                    v-model="proj.mirror_code"
+                    type="text"
+                    class="zyyo-input"
+                    placeholder="例如：a8k2"
+                  />
+                </div>
+              </div>
+
               <div class="zyyo-field">
-                <label class="zyyo-label">基础简介说明（显示在详情顶部）</label>
+                <label class="zyyo-label">基础简介说明（显示在详情顶部，支持 Markdown 标题/列表/表格/链接）</label>
                 <textarea
                   v-model="proj.description"
                   rows="3"
                   class="zyyo-textarea"
                   placeholder="介绍项目亮点、架构或安装使用说明..."
+                ></textarea>
+              </div>
+
+              <div class="zyyo-field">
+                <label class="zyyo-label">版本更新日志 Changelog（可选，支持 Markdown，前台折叠展示）</label>
+                <textarea
+                  v-model="proj.changelog"
+                  rows="3"
+                  class="zyyo-textarea"
+                  placeholder="例如：&#10;### v1.6.2 (2026-12)&#10;- 新增通用模板自适应识别&#10;- 修复导出列宽偏移问题"
                 ></textarea>
               </div>
 
@@ -1868,10 +2380,16 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
                   </div>
                 </div>
 
-                <label class="zyyo-switch">
-                  <input v-model="proj.visible" type="checkbox" />
-                  <span>在主页展示</span>
-                </label>
+                <div class="zyyo-proj-switches">
+                  <label class="zyyo-switch">
+                    <input v-model="proj.featured" type="checkbox" />
+                    <span>精选主打大卡</span>
+                  </label>
+                  <label class="zyyo-switch">
+                    <input v-model="proj.visible" type="checkbox" />
+                    <span>在主页展示</span>
+                  </label>
+                </div>
               </div>
             </div>
           </article>
@@ -1915,9 +2433,24 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
             v-for="(grp, idx) in form.skills.items"
             :key="idx"
             class="zyyo-subcard"
+            :class="{
+              'is-dragging': dragState.group === 'skills' && dragState.fromIndex === idx,
+              'is-drag-over': dragState.group === 'skills' && dragState.overIndex === idx && dragState.fromIndex !== idx,
+            }"
+            @dragover="onDragOver('skills', idx, $event)"
+            @drop="onDrop('skills', form.skills.items, idx, $event)"
           >
             <div class="zyyo-subcard__head">
               <div class="zyyo-subcard__title">
+                <span
+                  class="zyyo-drag-handle"
+                  draggable="true"
+                  title="按住拖拽排序"
+                  @dragstart="onDragStart('skills', idx, $event)"
+                  @dragend="onDragEnd"
+                >
+                  ⋮⋮
+                </span>
                 <span class="zyyo-index-badge">#{{ idx + 1 }}</span>
                 <strong>{{ grp.category || "未命名技能组" }}</strong>
               </div>
@@ -1985,6 +2518,350 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
         </div>
       </section>
 
+      <!-- 5a. AI Usage Telemetry -->
+      <section v-else-if="activeTab === 'ai_usage'" class="zyyo-panel-stack">
+        <!-- 1. 选择全球 AI 运营商（内置 20 家图标 · 支持密钥直拉 / 极速手记） -->
+        <div class="zyyo-card">
+          <div class="zyyo-card__head">
+            <div>
+              <h3>选择 AI 运营商与工具（内置全球 20 家图标）</h3>
+              <span class="zyyo-hint">
+                带 🔑 标记的运营商支持填密钥直接拉取；其他运营商点选图标后直接手工快记，所有数据自动合并到同一张热力图
+              </span>
+            </div>
+            <div class="zyyo-head-actions">
+              <label class="zyyo-switch">
+                <input v-model="form.appearance.show_ai_usage" type="checkbox" />
+                <span>前台显示此区块</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="zyyo-ai-provider-grid" role="radiogroup" aria-label="选择 AI 运营商">
+            <button
+              v-for="p in GLOBAL_AI_PROVIDERS"
+              :key="p.id"
+              type="button"
+              class="zyyo-ai-provider-btn"
+              :class="{ 'is-active': aiSelectedProviderId === p.id }"
+              @click="selectAiProvider(p)"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                :style="{ color: p.color }"
+                aria-hidden="true"
+                v-html="p.svgPath"
+              ></svg>
+              <span class="zyyo-ai-provider-btn__name">{{ p.shortName }}</span>
+              <span
+                v-if="p.supportsKeySync"
+                class="zyyo-ai-provider-btn__key"
+                title="支持直接填密钥拉取"
+              >
+                🔑
+              </span>
+            </button>
+          </div>
+
+          <!-- 支持密钥直拉的运营商：直接填密钥就能拉取 -->
+          <div v-if="aiSelectedProvider.supportsKeySync" class="zyyo-ai-key-box">
+            <div class="zyyo-ai-key-box__head">
+              <strong>🔑 {{ aiSelectedProvider.name }} · 填写密钥一键拉取</strong>
+              <span class="zyyo-hint">
+                {{ aiSelectedProvider.keyHint }}（密钥仅保存在当前浏览器本地，绝不写入公开配置）
+              </span>
+            </div>
+            <div class="zyyo-form-2col">
+              <div v-if="aiSelectedProvider.adapter === 'oneapi'" class="zyyo-field">
+                <label class="zyyo-label">站点地址（自动拼接 /api/data/self）</label>
+                <input
+                  v-model="aiTokenSync.endpoint"
+                  type="text"
+                  class="zyyo-input"
+                  placeholder="https://你的中转站域名"
+                />
+              </div>
+              <div class="zyyo-field" :class="{ 'zyyo-span-full': aiSelectedProvider.adapter !== 'oneapi' }">
+                <label class="zyyo-label">API Key / Access Token（仅存本机浏览器）</label>
+                <div class="zyyo-input-action">
+                  <input
+                    v-model="aiTokenSync.token"
+                    type="password"
+                    autocomplete="off"
+                    class="zyyo-input"
+                    :placeholder="aiSelectedProvider.keyPlaceholder || '输入密钥'"
+                  />
+                  <button
+                    type="button"
+                    class="zyyo-btn zyyo-btn--primary"
+                    :disabled="aiTokenSync.syncing"
+                    @click="handleAiTokenSync('merge')"
+                  >
+                    {{ aiTokenSync.syncing ? "拉取中..." : "一键拉取并显示" }}
+                  </button>
+                  <button
+                    type="button"
+                    class="zyyo-btn zyyo-btn--ghost"
+                    :disabled="aiTokenSync.syncing"
+                    @click="handleAiTokenSync('replace')"
+                  >
+                    覆盖拉取
+                  </button>
+                </div>
+              </div>
+            </div>
+            <label class="zyyo-switch">
+              <input v-model="aiTokenSync.rememberInBrowser" type="checkbox" @change="saveLocalAiSyncPrefs" />
+              <span>仅在当前浏览器记住该密钥（不上传服务器）</span>
+            </label>
+          </div>
+
+          <!-- 极速手工登记（全部 20 家运营商通用，支持 1.5M / 500K / 20万 简写） -->
+          <div class="zyyo-ai-manual-box">
+            <div class="zyyo-ai-key-box__head">
+              <strong>✍️ {{ aiSelectedProvider.name }} · 快速登记用量</strong>
+              <span class="zyyo-hint">
+                支持简写如 <code>1.5M</code>、<code>500K</code>、<code>20万</code>；同一天多次登记会自动累加，前台自动渲染对应运营商图标
+              </span>
+            </div>
+
+            <div class="zyyo-form-3col">
+              <div class="zyyo-field">
+                <label class="zyyo-label">日期</label>
+                <input v-model="aiQuickEntry.date" type="date" class="zyyo-input" />
+              </div>
+              <div class="zyyo-field">
+                <label class="zyyo-label">Token 用量（支持 1.5M / 500K）</label>
+                <input
+                  v-model="aiQuickEntry.tokens"
+                  type="text"
+                  class="zyyo-input"
+                  placeholder="例如：1.5M 或 500K"
+                />
+              </div>
+              <div class="zyyo-field">
+                <label class="zyyo-label">调用次数（可选）</label>
+                <input
+                  v-model="aiQuickEntry.requests"
+                  type="number"
+                  min="0"
+                  class="zyyo-input"
+                  placeholder="例如：80"
+                />
+              </div>
+            </div>
+
+            <div class="zyyo-form-3col">
+              <div class="zyyo-field">
+                <label class="zyyo-label">展示名称（自动带入，可微调）</label>
+                <input
+                  v-model="aiQuickEntry.model"
+                  type="text"
+                  class="zyyo-input"
+                  placeholder="Gemini / OpenAI / GPT / 反重力 / OpenCode"
+                />
+              </div>
+              <div class="zyyo-field">
+                <label class="zyyo-label">当日费用（可选，默认对外隐藏）</label>
+                <input
+                  v-model="aiQuickEntry.cost"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  class="zyyo-input"
+                  placeholder="0.00"
+                />
+              </div>
+              <div class="zyyo-field" style="justify-content: flex-end;">
+                <button
+                  type="button"
+                  class="zyyo-btn zyyo-btn--primary"
+                  @click="handleAiQuickAdd"
+                >
+                  + 记入热力图
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. 近期已记入记录（可视化查看与单条删除） -->
+        <div class="zyyo-card">
+          <div class="zyyo-card__head">
+            <div>
+              <h3>已记录数据概览</h3>
+              <span v-if="aiSnapshotStats" class="zyyo-hint">
+                共 {{ aiSnapshotStats.daysCount }} 个活跃日 · 累计 {{ formatCompactTokensAdmin(aiSnapshotStats.totalTokens) }} Tokens · {{ aiSnapshotStats.totalRequests }} 次调用
+              </span>
+              <span v-else class="zyyo-hint">
+                暂无手工/拉取记录（开启「演示热力图」可先预览效果，登记第一条真实数据后会自动替换为真实热力图）
+              </span>
+            </div>
+            <div class="zyyo-row-actions">
+              <input
+                ref="aiFileInputRef"
+                type="file"
+                accept=".json,.csv,application/json,text/csv"
+                hidden
+                @change="handleAiImportFile"
+              />
+              <button
+                type="button"
+                class="zyyo-btn zyyo-btn--ghost"
+                @click="triggerAiFileImport('merge')"
+              >
+                导入 CSV/JSON
+              </button>
+              <button
+                v-if="form.ai_usage.snapshot_json.trim()"
+                type="button"
+                class="zyyo-btn zyyo-btn--danger"
+                @click="clearAiSnapshot"
+              >
+                清空全部
+              </button>
+            </div>
+          </div>
+
+          <div v-if="aiRecentDays.length > 0" class="zyyo-ai-log-list">
+            <div v-for="row in aiRecentDays" :key="row.date" class="zyyo-ai-log-row">
+              <span class="zyyo-ai-log-row__date">{{ row.date }}</span>
+              <span class="zyyo-ai-log-row__provider">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  :style="{ color: resolveAiProviderPreset(row.top_model).color }"
+                  aria-hidden="true"
+                  v-html="resolveAiProviderPreset(row.top_model).svgPath"
+                ></svg>
+                <span>{{ row.top_model }}</span>
+              </span>
+              <span class="zyyo-ai-log-row__val">
+                {{ formatCompactTokensAdmin(row.tokens) }} Tokens
+              </span>
+              <span class="zyyo-ai-log-row__val">{{ row.requests }} 次</span>
+              <button
+                type="button"
+                class="zyyo-btn zyyo-btn--danger"
+                @click="removeAiDayRecord(row.date)"
+              >
+                删除
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. 显示偏好与高级设置 -->
+        <div class="zyyo-card">
+          <div class="zyyo-card__head">
+            <div>
+              <h3>展示设置与隐私</h3>
+              <span class="zyyo-hint">控制前台标题、时间跨度、费用隐私及演示预览开关</span>
+            </div>
+          </div>
+
+          <div class="zyyo-form-2col">
+            <div class="zyyo-field">
+              <label class="zyyo-label">区块标题</label>
+              <input
+                v-model="form.appearance.ai_usage_title"
+                type="text"
+                class="zyyo-input"
+                placeholder="AI 协作用量"
+              />
+            </div>
+            <div class="zyyo-field">
+              <label class="zyyo-label">副标题说明（可选）</label>
+              <input
+                v-model="form.ai_usage.subtitle"
+                type="text"
+                class="zyyo-input"
+                placeholder="记录日常 AI 工程协作节奏、Token 吞吐与主力模型分布。"
+              />
+            </div>
+          </div>
+
+          <div class="zyyo-form-3col">
+            <div class="zyyo-field">
+              <label class="zyyo-label">默认时间跨度</label>
+              <select v-model="form.ai_usage.default_range" class="zyyo-select">
+                <option value="180">近 6 个月 (180 天)</option>
+                <option value="365">近 1 年 (365 天)</option>
+              </select>
+            </div>
+            <div class="zyyo-field">
+              <label class="zyyo-label">默认热力维度</label>
+              <select v-model="form.ai_usage.default_metric" class="zyyo-select">
+                <option value="tokens">按 Token 用量</option>
+                <option value="requests">按调用次数</option>
+              </select>
+            </div>
+            <div class="zyyo-field">
+              <label class="zyyo-label">货币单位（仅显示费用时）</label>
+              <input v-model="form.ai_usage.currency" type="text" class="zyyo-input" placeholder="USD" />
+            </div>
+          </div>
+
+          <div class="zyyo-switch-grid">
+            <label class="zyyo-switch">
+              <input v-model="form.ai_usage.hide_cost" type="checkbox" />
+              <span>对外隐藏具体花费金额（推荐开启）</span>
+            </label>
+            <label class="zyyo-switch">
+              <input v-model="form.ai_usage.demo_preview" type="checkbox" />
+              <span>无真实数据时展示演示热力图</span>
+            </label>
+          </div>
+
+          <details class="zyyo-advanced-details">
+            <summary>高级选项：只读远程 JSON 地址 & 原始快照编辑</summary>
+            <div class="zyyo-advanced-details__body">
+              <div class="zyyo-field">
+                <label class="zyyo-label">可选：只读远程统计 JSON URL（留空则直接展示上方登记/拉取的数据）</label>
+                <div class="zyyo-input-action">
+                  <input
+                    v-model="form.ai_usage.data_url"
+                    type="text"
+                    class="zyyo-input"
+                    placeholder="https://.../ai-usage.json"
+                  />
+                  <button
+                    type="button"
+                    class="zyyo-btn zyyo-btn--ghost"
+                    :disabled="aiTestingPublicUrl"
+                    @click="handleTestPublicDataUrl"
+                  >
+                    {{ aiTestingPublicUrl ? "测试中..." : "测试拉取" }}
+                  </button>
+                </div>
+              </div>
+              <div class="zyyo-field">
+                <label class="zyyo-label">原始脱敏 JSON 快照</label>
+                <textarea
+                  v-model="form.ai_usage.snapshot_json"
+                  rows="5"
+                  class="zyyo-textarea"
+                  placeholder='{"updated_at":"...","days":[]}'
+                ></textarea>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
       <!-- 5b. Timeline / Journey -->
       <section v-else-if="activeTab === 'timeline'" class="zyyo-panel-stack">
         <div class="zyyo-card">
@@ -2046,9 +2923,24 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
               v-for="(node, idx) in form.timeline.items"
               :key="idx"
               class="zyyo-subcard"
+              :class="{
+                'is-dragging': dragState.group === 'timeline' && dragState.fromIndex === idx,
+                'is-drag-over': dragState.group === 'timeline' && dragState.overIndex === idx && dragState.fromIndex !== idx,
+              }"
+              @dragover="onDragOver('timeline', idx, $event)"
+              @drop="onDrop('timeline', form.timeline.items, idx, $event)"
             >
               <div class="zyyo-subcard__head">
                 <div class="zyyo-subcard__title">
+                  <span
+                    class="zyyo-drag-handle"
+                    draggable="true"
+                    title="按住拖拽排序"
+                    @dragstart="onDragStart('timeline', idx, $event)"
+                    @dragend="onDragEnd"
+                  >
+                    ⋮⋮
+                  </span>
                   <span class="zyyo-index-badge">#{{ idx + 1 }}</span>
                   <strong>{{ node.title || node.period || "未命名节点" }}</strong>
                 </div>
@@ -2663,6 +3555,10 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
               <span>显示技能栈区块</span>
             </label>
             <label class="zyyo-switch">
+              <input v-model="form.appearance.show_ai_usage" type="checkbox" />
+              <span>显示 AI 协作用量区块</span>
+            </label>
+            <label class="zyyo-switch">
               <input v-model="form.appearance.show_timeline" type="checkbox" />
               <span>显示履历时间线区块</span>
             </label>
@@ -2771,33 +3667,64 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
 
 <style scoped>
 .zyyo-admin {
-  padding: 20px 24px 40px;
-  max-width: 1320px;
+  --adm-surface: #ffffff;
+  --adm-surface-subtle: #faf9f6;
+  --adm-border: #e7e5e0;
+  --adm-border-strong: #d6d3cc;
+  --adm-ink: #181613;
+  --adm-ink-2: #57534e;
+  --adm-ink-muted: #78716c;
+  --adm-accent: #d97706;
+  --adm-accent-hover: #b45309;
+  --adm-accent-soft: rgba(217, 119, 6, 0.1);
+  --adm-r-sm: 8px;
+  --adm-r-md: 12px;
+  --adm-r-lg: 14px;
+  padding: 16px 22px 44px;
+  max-width: 1280px;
   margin: 0 auto;
-  color: #0f172a;
+  color: var(--adm-ink);
   font-family: inherit;
 }
 
 .zyyo-admin.is-embedded {
-  padding: 16px 4px 28px;
+  padding: 12px 4px 28px;
+}
+
+.zyyo-sticky-dock {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  margin-bottom: 16px;
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-r-lg);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px -14px rgba(24, 22, 19, 0.12);
+  overflow: hidden;
 }
 
 .zyyo-topbar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 16px 20px;
-  margin-bottom: 16px;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+  gap: 10px 16px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--adm-border);
+}
+
+.zyyo-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--adm-r-sm);
+  background: var(--adm-accent-soft);
+  color: var(--adm-accent);
+  flex-shrink: 0;
 }
 
 .zyyo-topbar__badges {
@@ -2809,21 +3736,16 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
 
 .zyyo-topbar__badges h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 700;
-  color: #0f172a;
-}
-
-.zyyo-topbar__title p {
-  margin: 6px 0 0;
-  font-size: 13px;
-  color: #64748b;
+  letter-spacing: -0.01em;
+  color: var(--adm-ink);
 }
 
 .zyyo-topbar__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
 }
 
@@ -2930,24 +3852,40 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
 }
 
 .zyyo-toast {
-  margin-bottom: 14px;
-  padding: 11px 16px;
-  border-radius: 10px;
+  position: fixed;
+  top: 18px;
+  right: 24px;
+  z-index: 90;
+  padding: 10px 16px;
+  border-radius: var(--adm-r-md);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
+  box-shadow: 0 12px 30px -10px rgba(24, 22, 19, 0.22);
+  animation: zyyoToastIn 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes zyyoToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .zyyo-toast.is-success {
-  background: #ecfdf5;
-  border: 1px solid #a7f3d0;
-  color: #047857;
+  background: #181613;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #faf9f6;
 }
 
 .zyyo-toast.is-error,
 .zyyo-error-banner {
   margin-bottom: 14px;
-  padding: 12px 16px;
-  border-radius: 10px;
+  padding: 11px 16px;
+  border-radius: var(--adm-r-md);
   background: #fef2f2;
   border: 1px solid #fecaca;
   color: #b91c1c;
@@ -2960,47 +3898,59 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
 
 .zyyo-tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 18px;
+  align-items: center;
+  gap: 2px;
+  padding: 0 12px;
+  background: var(--adm-surface-subtle);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.zyyo-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .zyyo-tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 9px 14px;
-  border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #475569;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--adm-ink-2);
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
 }
 
 .zyyo-tab:hover {
-  border-color: #cbd5e1;
-  color: #0f172a;
+  color: var(--adm-ink);
+  background: rgba(24, 22, 19, 0.03);
 }
 
 .zyyo-tab.is-active {
-  background: #111827;
-  border-color: #111827;
-  color: #ffffff;
+  color: var(--adm-ink);
+  border-bottom-color: var(--adm-accent);
+  background: transparent;
 }
 
 .zyyo-tab__count {
-  padding: 1px 7px;
+  padding: 1px 6px;
   border-radius: 999px;
   font-size: 11px;
-  background: rgba(148, 163, 184, 0.22);
+  font-variant-numeric: tabular-nums;
+  background: rgba(24, 22, 19, 0.06);
+  color: var(--adm-ink-2);
 }
 
 .zyyo-tab.is-active .zyyo-tab__count {
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
+  background: var(--adm-accent-soft);
+  color: var(--adm-accent-hover);
 }
 
 .zyyo-panel-grid {
@@ -3020,13 +3970,14 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
 }
 
 .zyyo-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  padding: 20px;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-r-lg);
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  box-shadow: 0 2px 8px -6px rgba(24, 22, 19, 0.08);
 }
 
 .zyyo-card__head {
@@ -3036,20 +3987,20 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--adm-border);
 }
 
 .zyyo-card__head h3 {
   margin: 0;
   font-size: 15px;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--adm-ink);
 }
 
 .zyyo-hint {
   margin: 2px 0 0;
   font-size: 12px;
-  color: #64748b;
+  color: var(--adm-ink-muted);
 }
 
 .zyyo-avatar-row {
@@ -3112,7 +4063,7 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
 .zyyo-label {
   font-size: 12px;
   font-weight: 600;
-  color: #475569;
+  color: var(--adm-ink-2);
 }
 
 .zyyo-input,
@@ -3121,13 +4072,13 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #0f172a;
+  border: 1px solid var(--adm-border-strong);
+  border-radius: var(--adm-r-sm);
+  background: var(--adm-surface);
+  color: var(--adm-ink);
   font-size: 13px;
   padding: 0 11px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .zyyo-input,
@@ -3146,8 +4097,8 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
 .zyyo-select:focus,
 .zyyo-textarea:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+  border-color: var(--adm-accent);
+  box-shadow: 0 0 0 3px var(--adm-accent-soft);
 }
 
 .zyyo-input-action {
@@ -3178,7 +4129,12 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.zyyo-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .zyyo-btn:disabled {
@@ -3187,30 +4143,34 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
 }
 
 .zyyo-btn--primary {
-  background: #111827;
-  color: #ffffff;
+  background: var(--adm-ink);
+  border-color: var(--adm-ink);
+  color: #faf9f6;
 }
 
 .zyyo-btn--primary:hover:not(:disabled) {
-  background: #1f2937;
+  background: #2c2823;
+  border-color: #2c2823;
 }
 
 .zyyo-btn--ghost {
-  background: #f8fafc;
-  color: #334155;
-  border-color: #e2e8f0;
+  background: var(--adm-surface-subtle);
+  color: var(--adm-ink-2);
+  border-color: var(--adm-border);
 }
 
 .zyyo-btn--ghost:hover:not(:disabled) {
-  background: #f1f5f9;
+  background: #f2efe9;
+  color: var(--adm-ink);
+  border-color: var(--adm-border-strong);
 }
 
 .zyyo-btn--icon {
   width: 32px;
   padding: 0;
-  background: #f8fafc;
-  color: #475569;
-  border-color: #e2e8f0;
+  background: var(--adm-surface-subtle);
+  color: var(--adm-ink-2);
+  border-color: var(--adm-border);
 }
 
 .zyyo-btn--danger {
@@ -3590,6 +4550,238 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 16px;
+}
+
+.zyyo-subcard__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.zyyo-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 26px;
+  border-radius: 6px;
+  color: #94a3b8;
+  font-size: 14px;
+  letter-spacing: -1px;
+  cursor: grab;
+  user-select: none;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.zyyo-drag-handle:hover {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.zyyo-drag-handle:active {
+  cursor: grabbing;
+}
+
+.zyyo-subcard.is-dragging {
+  opacity: 0.55;
+}
+
+.zyyo-subcard.is-drag-over {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+}
+
+.zyyo-mini-tag.is-featured {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+  font-weight: 700;
+}
+
+.zyyo-mini-tag.is-warn {
+  background: rgba(244, 63, 94, 0.14);
+  color: #be123c;
+  font-weight: 600;
+}
+
+.zyyo-mini-tag.is-st-released {
+  background: rgba(34, 197, 94, 0.14);
+  color: #15803d;
+}
+
+.zyyo-mini-tag.is-st-active {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+
+.zyyo-mini-tag.is-st-wip {
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+}
+
+.zyyo-mini-tag.is-st-paused {
+  background: rgba(244, 63, 94, 0.14);
+  color: #be123c;
+}
+
+.zyyo-mini-tag.is-st-archived {
+  background: rgba(120, 113, 108, 0.14);
+  color: #57534e;
+}
+
+.zyyo-proj-switches {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.zyyo-ai-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+  gap: 8px;
+}
+
+.zyyo-ai-provider-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 11px;
+  border-radius: var(--adm-r-sm);
+  border: 1px solid var(--adm-border);
+  background: var(--adm-surface-subtle);
+  color: var(--adm-ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, transform 120ms ease;
+}
+
+.zyyo-ai-provider-btn:hover {
+  border-color: var(--adm-border-strong);
+  color: var(--adm-ink);
+  background: #f5f2eb;
+}
+
+.zyyo-ai-provider-btn.is-active {
+  border-color: var(--adm-accent);
+  background: var(--adm-accent-soft);
+  color: var(--adm-ink);
+  box-shadow: 0 0 0 1px var(--adm-accent);
+}
+
+.zyyo-ai-provider-btn:active {
+  transform: scale(0.98);
+}
+
+.zyyo-ai-provider-btn__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.zyyo-ai-provider-btn__key {
+  font-size: 11px;
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+.zyyo-ai-key-box,
+.zyyo-ai-manual-box {
+  padding: 14px 16px;
+  border-radius: var(--adm-r-md);
+  border: 1px solid var(--adm-border);
+  background: var(--adm-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.zyyo-ai-key-box {
+  border-color: rgba(217, 119, 6, 0.35);
+  background: rgba(217, 119, 6, 0.045);
+}
+
+.zyyo-ai-key-box__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.zyyo-ai-key-box__head strong {
+  font-size: 13.5px;
+  color: var(--adm-ink);
+}
+
+.zyyo-ai-log-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-r-sm);
+  overflow: hidden;
+}
+
+.zyyo-ai-log-row {
+  display: grid;
+  grid-template-columns: 108px minmax(120px, 1fr) 120px 80px auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--adm-border);
+  font-size: 13px;
+}
+
+.zyyo-ai-log-row:last-child {
+  border-bottom: 0;
+}
+
+.zyyo-ai-log-row__date,
+.zyyo-ai-log-row__val {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--adm-ink-2);
+}
+
+.zyyo-ai-log-row__provider {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--adm-ink);
+}
+
+.zyyo-advanced-details {
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-r-sm);
+  background: var(--adm-surface-subtle);
+  padding: 10px 14px;
+}
+
+.zyyo-advanced-details summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--adm-ink-2);
+}
+
+.zyyo-advanced-details__body {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (max-width: 680px) {
+  .zyyo-ai-log-row {
+    grid-template-columns: 1fr auto;
+    gap: 4px 10px;
+  }
 }
 
 @media (max-width: 1024px) {

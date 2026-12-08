@@ -223,6 +223,10 @@ spec:
               name: visible
               label: "在主页展示"
               value: true
+            - $formkit: checkbox
+              name: featured
+              label: "精选主打大卡（桌面端横跨两列展示）"
+              value: false
             - $formkit: attachment
               name: cover
               label: "项目封面或图标（可选）"
@@ -276,6 +280,8 @@ spec:
                   value: "维护中"
                 - label: "开发中"
                   value: "开发中"
+                - label: "暂停中"
+                  value: "暂停中"
                 - label: "已归档"
                   value: "已归档"
             - $formkit: text
@@ -302,6 +308,29 @@ spec:
             - $formkit: text
               name: download_url
               label: "软件下载地址"
+            - $formkit: text
+              name: platform
+              label: "适用系统 / 平台（可选）"
+              value: ""
+              placeholder: "例如：Windows 10/11 x64"
+            - $formkit: text
+              name: package_size
+              label: "安装包体积（可选）"
+              value: ""
+              placeholder: "例如：42.5 MB"
+            - $formkit: text
+              name: mirror_url
+              label: "备用 / 网盘下载地址（可选）"
+              value: ""
+            - $formkit: text
+              name: mirror_code
+              label: "网盘提取码（可选）"
+              value: ""
+            - $formkit: textarea
+              name: changelog
+              label: "版本更新日志（支持 Markdown，详情页折叠展示）"
+              rows: 3
+              value: ""
             - $formkit: text
               name: slug
               label: "二级详情页标识（自动生成，可微调）"
@@ -463,6 +492,55 @@ spec:
           label: "第二个二维码说明文字"
           value: "更新通知与交流群"
 
+    - group: ai_usage
+      label: "AI 用量与热力图"
+      formSchema:
+        - $formkit: text
+          name: subtitle
+          label: "区块副标题说明（可选）"
+          value: "记录日常 AI 工程协作节奏、Token 吞吐与主力模型分布。"
+        - $formkit: text
+          name: data_url
+          label: "只读远程统计 JSON 地址（可选，留空则使用下方本地快照）"
+          value: ""
+          placeholder: "https://.../ai-usage.json"
+          help: "仅填公开脱敏后的只读统计 JSON，切勿把任何 API Key 或私密 Token 填在这里。"
+        - $formkit: select
+          name: default_range
+          label: "默认时间跨度"
+          value: "180"
+          options:
+            - label: "近 6 个月 (180 天)"
+              value: "180"
+            - label: "近 1 年 (365 天)"
+              value: "365"
+        - $formkit: select
+          name: default_metric
+          label: "默认热力维度"
+          value: "tokens"
+          options:
+            - label: "按 Token 用量"
+              value: "tokens"
+            - label: "按调用次数"
+              value: "requests"
+        - $formkit: checkbox
+          name: hide_cost
+          label: "对外隐藏具体花费金额（仅展示 Token / 调用次数 / 活跃天数 / 模型占比）"
+          value: true
+        - $formkit: text
+          name: currency
+          label: "货币单位（仅在显示费用时生效）"
+          value: "USD"
+        - $formkit: checkbox
+          name: demo_preview
+          label: "无真实数据时展示内置演示数据（用于预览视觉与动效）"
+          value: false
+        - $formkit: textarea
+          name: snapshot_json
+          label: "脱敏用量数据快照（标准 JSON，建议在「主页管理 → AI 用量」导入或同步）"
+          rows: 6
+          value: ""
+
     - group: appearance
       label: "主题皮肤、壁纸与模块开关"
       formSchema:
@@ -561,8 +639,8 @@ spec:
 
         - $formkit: checkbox
           name: click_effect
-          label: "启用点击柔和波纹微交互（遵循减少动画设置）"
-          value: true
+          label: "启用点击柔和波纹微交互（默认关闭，遵循减少动画设置）"
+          value: false
 
         - $formkit: checkbox
           name: show_sites
@@ -582,6 +660,11 @@ spec:
         - $formkit: checkbox
           name: show_skills
           label: "显示技能标签区块"
+          value: true
+
+        - $formkit: checkbox
+          name: show_ai_usage
+          label: "显示 AI 协作用量热力图区块"
           value: true
 
         - $formkit: checkbox
@@ -608,6 +691,11 @@ spec:
           name: skills_title
           label: "技能区块标题"
           value: "技术栈与工具"
+
+        - $formkit: text
+          name: ai_usage_title
+          label: "AI 用量区块标题"
+          value: "AI 协作用量"
 
         - $formkit: text
           name: timeline_title

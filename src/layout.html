@@ -8,12 +8,17 @@
     data-default-theme=${not #strings.isEmpty(theme.config?.appearance?.default_color_mode) ? theme.config.appearance.default_color_mode : 'dark'},
     data-preset=${not #strings.isEmpty(theme.config?.appearance?.theme_preset) ? theme.config.appearance.theme_preset : 'dark'},
     data-card-blur=${theme.config?.appearance?.card_blur != false ? 'true' : 'false'},
-    data-click-effect=${theme.config?.appearance?.click_effect != false ? 'true' : 'false'},
+    data-click-effect=${theme.config?.appearance?.click_effect == true ? 'true' : 'false'},
     data-bg-blur=${not #strings.isEmpty(theme.config?.appearance?.bg_blur) ? theme.config.appearance.bg_blur : '12'},
     data-has-wallpaper=${not #strings.isEmpty(theme.config?.appearance?.bg_image) ? 'true' : 'false'}
   "
 >
-  <head>
+  <head
+    th:with="
+      seoIcon=${not #strings.isEmpty(site.logo) ? site.logo : theme.config?.profile?.avatar},
+      seoDesc=${not #strings.isEmpty(theme.config?.profile?.welcome_subtitle) ? theme.config.profile.welcome_subtitle : site.subtitle}
+    "
+  >
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title
@@ -22,17 +27,24 @@
     >
       个人主页与软件作品集
     </title>
+    <link rel="icon" th:if="${not #strings.isEmpty(seoIcon)}" th:href="${seoIcon}" />
+    <meta name="description" th:if="${head == null and not #strings.isEmpty(seoDesc)}" th:content="${seoDesc}" />
     <script>
       (function () {
         var root = document.documentElement;
         var defaultMode = root.getAttribute("data-default-theme") || "dark";
-        var preset = root.getAttribute("data-preset") || "dark";
+        var defaultPreset = root.getAttribute("data-preset") || "dark";
         var storedMode = null;
+        var storedPreset = null;
         try {
           storedMode = window.localStorage.getItem("zyyo-halo-mode");
+          storedPreset = window.localStorage.getItem("zyyo-halo-preset");
         } catch (e) {
           storedMode = null;
+          storedPreset = null;
         }
+        var validPresets = { dark: 1, light: 1, nebula: 1, mint: 1, dusk: 1 };
+        var preset = storedPreset && validPresets[storedPreset] ? storedPreset : defaultPreset;
         var mode =
           storedMode === "light" || storedMode === "dark"
             ? storedMode
