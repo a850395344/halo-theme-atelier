@@ -2,7 +2,7 @@
   "name": "theme-vcard-portfolio",
   "version": "2.0.0",
   "private": true,
-  "description": "Halo (>=2.26.0) ZYYO-style personal portal & software portfolio theme with embedded Console UI management panel",
+  "description": "Atelier (halo-theme-atelier) — Halo (>=2.26.0) darkroom personal portal & software portfolio theme with embedded Console UI workspace",
   "type": "module",
   "license": "MIT",
   "scripts": {
