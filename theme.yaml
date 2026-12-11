@@ -6,7 +6,11 @@ spec:
   displayName: Atelier 数字工坊
   author:
     name: Dream
+    website: https://halo.learnpro.com.cn
   description: Atelier 数字工坊（halo-theme-atelier）—— 面向独立开发者的暗房展陈式个人门户与软件作品集 Halo 主题，支持 5 套氛围配色、窗口展台作品卡片、AI 协作用量热力图（内置全球 20 家 AI 运营商图标）以及 Halo 后台专属可视化工作台（ui-plugin）。
+  homepage: https://halo.learnpro.com.cn
+  repo: https://github.com/a850395344/halo-theme-atelier
+  issues: https://github.com/a850395344/halo-theme-atelier/issues
   settingName: "theme-vcard-portfolio-setting"
   configMapName: "theme-vcard-portfolio-configMap"
   version: "2.0.0"
