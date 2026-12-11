@@ -71,6 +71,7 @@ export function createDefaultConfig(): ThemeJsonConfig {
   return {
     profile: {
       avatar: "",
+      brand_logo: "",
       display_name: "",
       role_title: "软件开发者",
       bio: "",
@@ -170,6 +171,10 @@ export function normalizeConfig(
     profile: {
       ...defaults.profile,
       ...(source.profile ?? {}),
+      brand_logo:
+        typeof source.profile?.brand_logo === "string"
+          ? source.profile.brand_logo
+          : "",
       tags: Array.isArray(source.profile?.tags)
         ? source.profile!.tags.map((item) => ({
             label: typeof item?.label === "string" ? item.label : "",

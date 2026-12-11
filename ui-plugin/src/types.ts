@@ -4,6 +4,7 @@ export interface ProfileTag {
 
 export interface ProfileConfig {
   avatar: string;
+  brand_logo: string;
   display_name: string;
   role_title: string;
   bio: string;

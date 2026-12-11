@@ -17,6 +17,16 @@ spec:
             - "image/*"
           help: "留空时自动读取 Halo 基本设置中的站点 Logo，均未设置时显示首字徽标。"
 
+        - $formkit: attachment
+          name: brand_logo
+          label: "顶栏品牌图标（可选）"
+          value: ""
+          width: "5rem"
+          aspectRatio: "1/1"
+          accepts:
+            - "image/*"
+          help: "显示在顶栏左上角与页脚品牌名前的图标（建议 1:1 正方形 PNG / SVG）；留空时显示默认 ∞ 利萨如曲线图标。"
+
         - $formkit: text
           name: display_name
           label: "主页展示名称"

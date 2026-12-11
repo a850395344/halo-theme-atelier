@@ -1228,6 +1228,62 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
             </div>
           </div>
 
+          <div class="zyyo-avatar-row">
+            <div class="zyyo-avatar-preview zyyo-brand-logo-preview">
+              <img
+                v-if="form.profile.brand_logo"
+                :src="form.profile.brand_logo"
+                alt="顶栏品牌图标预览"
+              />
+              <svg
+                v-else
+                viewBox="0 0 32 20"
+                width="26"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                aria-hidden="true"
+              >
+                <path d="M8.5 16C4.4 16 1.5 13.3 1.5 10C1.5 6.7 4.4 4 8.5 4C13.6 4 18.4 16 23.5 16C27.6 16 30.5 13.3 30.5 10C30.5 6.7 27.6 4 23.5 4C18.4 4 13.6 16 8.5 16Z"></path>
+              </svg>
+            </div>
+            <div class="zyyo-field-grow">
+              <label class="zyyo-label">顶栏品牌图标 URL（可选）</label>
+              <div class="zyyo-input-action">
+                <input
+                  v-model="form.profile.brand_logo"
+                  type="text"
+                  class="zyyo-input"
+                  placeholder="留空显示默认 ∞ 图标，或从附件库选择正方形 PNG / SVG"
+                />
+                <button
+                  type="button"
+                  class="zyyo-btn zyyo-btn--ghost"
+                  @click="
+                    openPicker('选择顶栏品牌图标', form.profile.brand_logo, (url) => {
+                      form.profile.brand_logo = url;
+                    })
+                  "
+                >
+                  选择图片
+                </button>
+                <button
+                  v-if="form.profile.brand_logo"
+                  type="button"
+                  class="zyyo-btn zyyo-btn--ghost"
+                  @click="
+                    form.profile.brand_logo = '';
+                    markDirty();
+                  "
+                >
+                  恢复默认 ∞
+                </button>
+              </div>
+              <span class="zyyo-hint">显示在顶栏左上角与页脚品牌名前（建议 1:1 正方形 PNG / SVG）；留空即恢复默认 ∞ 图形</span>
+            </div>
+          </div>
+
           <div class="zyyo-form-2col">
             <div class="zyyo-field">
               <label class="zyyo-label">展示名称</label>
@@ -4028,6 +4084,20 @@ function setAppearanceField<K extends keyof AppearanceConfig>(
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.zyyo-brand-logo-preview {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  color: var(--adm-accent);
+  background: var(--adm-surface-subtle);
+  border-color: var(--adm-border);
+}
+
+.zyyo-brand-logo-preview img {
+  padding: 4px;
+  object-fit: contain;
 }
 
 .zyyo-form-2col {

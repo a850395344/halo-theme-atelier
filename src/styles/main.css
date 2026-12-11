@@ -372,6 +372,15 @@ ol {
   color: var(--accent);
 }
 
+.brand-lissajous__img {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
 .zyyo-navbar__wordmark {
   font-size: 0.98rem;
   white-space: nowrap;
