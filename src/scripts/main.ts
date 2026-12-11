@@ -191,6 +191,7 @@ function initNavbarScroll(): void {
 }
 
 function initMobileNav(): void {
+  const navbar = document.querySelector<HTMLElement>("[data-navbar]");
   const toggle = document.querySelector<HTMLButtonElement>("[data-mobile-nav-toggle]");
   const drawer = document.querySelector<HTMLElement>("[data-mobile-nav-drawer]");
   if (!toggle || !drawer) return;
@@ -205,6 +206,7 @@ function initMobileNav(): void {
     toggle.setAttribute("aria-expanded", String(open));
     toggle.classList.toggle("is-open", open);
     if (open) {
+      navbar?.classList.add("is-menu-open");
       drawer.hidden = false;
       if (!prefersReducedMotion() && typeof drawer.animate === "function") {
         drawer.animate(
@@ -228,10 +230,14 @@ function initMobileNav(): void {
           closingAnim?.cancel();
           closingAnim = null;
           drawer.hidden = true;
+          navbar?.classList.remove("is-menu-open");
         };
       } else {
         drawer.hidden = true;
+        navbar?.classList.remove("is-menu-open");
       }
+    } else {
+      navbar?.classList.remove("is-menu-open");
     }
   };
 
@@ -1221,11 +1227,11 @@ function initProjectDetailModal(): void {
       return;
     }
     isClosing = true;
-    const isSheet = window.innerWidth <= 639;
+    const isCompact = window.innerWidth <= 639;
     const dx = activeOrigin?.dx ?? 0;
     const dy = activeOrigin?.dy ?? 12;
-    const endTransform = isSheet
-      ? "translateY(28px)"
+    const endTransform = isCompact
+      ? "translateY(12px) scale(0.96)"
       : `translate(${dx * 0.14}px, ${dy * 0.14}px) scale(0.95)`;
     const anim = modal.animate(
       [
@@ -1567,9 +1573,9 @@ function initProjectDetailModal(): void {
     }
 
     if (!prefersReducedMotion() && typeof dlg.animate === "function") {
-      const isSheet = window.innerWidth <= 639;
-      const startTransform = isSheet
-        ? "translateY(32px)"
+      const isCompact = window.innerWidth <= 639;
+      const startTransform = isCompact
+        ? "translateY(16px) scale(0.96)"
         : `translate(${dx * 0.14}px, ${dy * 0.14}px) scale(0.95)`;
       dlg.animate(
         [
@@ -1577,7 +1583,7 @@ function initProjectDetailModal(): void {
           { opacity: 1, transform: "translate(0, 0) scale(1)" },
         ],
         {
-          duration: isSheet ? 300 : 340,
+          duration: isCompact ? 260 : 340,
           easing: "cubic-bezier(0.23, 1, 0.32, 1)",
         }
       );

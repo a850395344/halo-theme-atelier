@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Precision Darkroom Obsidian Canvas -->
+    <radialGradient id="bg-obsidian" cx="50%" cy="30%" r="76%">
+      <stop offset="0%" stop-color="#251e15"/>
+      <stop offset="46%" stop-color="#110e0a"/>
+      <stop offset="100%" stop-color="#060504"/>
+    </radialGradient>
+
+    <!-- Warm Darkroom Ambient Halo -->
+    <radialGradient id="ambient-amber" cx="50%" cy="48%" r="44%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.24"/>
+      <stop offset="52%" stop-color="#d97706" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#060504" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Symmetrical Brushed Amber-Gold Gradient for Prism A -->
+    <linearGradient id="gold-prism" x1="50%" y1="14%" x2="50%" y2="90%">
+      <stop offset="0%" stop-color="#fef3c7"/>
+      <stop offset="26%" stop-color="#fcd34d"/>
+      <stop offset="68%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#c2640c"/>
+    </linearGradient>
+
+    <!-- Symmetrical Luminous Gold Gradient for Lissajous Infinity -->
+    <linearGradient id="gold-infinity" x1="12%" y1="50%" x2="88%" y2="50%">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="26%" stop-color="#fbbf24"/>
+      <stop offset="50%" stop-color="#fef3c7"/>
+      <stop offset="74%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+
+    <!-- Subtle Metallic Rim Sheen -->
+    <linearGradient id="rim-sheen" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.26"/>
+      <stop offset="32%" stop-color="#ffffff" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.02"/>
+    </linearGradient>
+
+    <!-- Warm Optical Glow -->
+    <filter id="gold-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="18" result="blur"/>
+      <feColorMatrix in="blur" type="matrix"
+        values="1 0 0 0 0
+                0 0.72 0 0 0
+                0 0 0.22 0 0
+                0 0 0 0.52 0" result="warmBlur"/>
+      <feMerge>
+        <feMergeNode in="warmBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="spark-glow" x="-140%" y="-140%" width="380%" height="380%">
+      <feGaussianBlur stdDeviation="14" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- 1:1 Squircle-Rounded Obsidian Tile -->
+  <rect width="1024" height="1024" rx="224" fill="url(#bg-obsidian)"/>
+  <rect width="1024" height="1024" rx="224" fill="url(#ambient-amber)"/>
+  <rect x="7" y="7" width="1010" height="1010" rx="218" fill="none" stroke="url(#rim-sheen)" stroke-width="3.5"/>
+
+  <!-- Calibrated Precision Aperture Rings -->
+  <circle cx="512" cy="512" r="364" fill="none" stroke="#f59e0b" stroke-opacity="0.18" stroke-width="2.5"/>
+  <circle cx="512" cy="512" r="326" fill="none" stroke="#fde68a" stroke-opacity="0.14" stroke-width="2" stroke-dasharray="2 18" stroke-linecap="round"/>
+
+  <!-- Cardinal Precision Reticle Ticks -->
+  <g stroke="#f59e0b" stroke-opacity="0.38" stroke-width="3" stroke-linecap="round">
+    <line x1="512" y1="124" x2="512" y2="152"/>
+    <line x1="512" y1="872" x2="512" y2="900"/>
+    <line x1="124" y1="512" x2="152" y2="512"/>
+    <line x1="872" y1="512" x2="900" y2="512"/>
+  </g>
+
+  <!-- Architectural Prism "A" -->
+  <g filter="url(#gold-glow)">
+    <path d="M512 246 L318 738 M512 246 L706 738"
+          fill="none"
+          stroke="url(#gold-prism)"
+          stroke-width="38"
+          stroke-linecap="round"
+          stroke-linejoin="round"/>
+  </g>
+
+  <!-- Sculptural Cutout Shadow for Interwoven Depth -->
+  <path d="M392 614 C336 614 304 584 304 546 C304 508 336 478 392 478 C464 478 560 614 632 614 C688 614 720 584 720 546 C720 508 688 478 632 478 C560 478 464 614 392 614 Z"
+        fill="none"
+        stroke="#0b0907"
+        stroke-width="54"
+        stroke-linecap="round"
+        stroke-linejoin="round"/>
+
+  <!-- Perfectly Symmetric Lissajous Infinity Crossbar -->
+  <g filter="url(#gold-glow)">
+    <path d="M392 614 C336 614 304 584 304 546 C304 508 336 478 392 478 C464 478 560 614 632 614 C688 614 720 584 720 546 C720 508 688 478 632 478 C560 478 464 614 392 614 Z"
+          fill="none"
+          stroke="url(#gold-infinity)"
+          stroke-width="28"
+          stroke-linecap="round"
+          stroke-linejoin="round"/>
+  </g>
+
+  <!-- Luminous Focal Point at Prism Apex -->
+  <circle cx="512" cy="246" r="17" fill="#fef3c7" filter="url(#spark-glow)"/>
+  <circle cx="512" cy="246" r="7.5" fill="#ffffff"/>
+</svg>

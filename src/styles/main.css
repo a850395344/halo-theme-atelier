@@ -1,6 +1,6 @@
 /* ==========================================================================
    theme-vcard-portfolio v2.1 — W46 Darkroom Harmonic Aesthetics + Spring Motion
-   Clean-room MIT original stylesheet
+   Self-developed MIT original stylesheet
    ========================================================================== */
 
 :root {
@@ -330,6 +330,23 @@ ol {
 :root[data-theme="light"] .zyyo-navbar.is-scrolled {
   background: rgba(247, 245, 240, 0.86);
   box-shadow: 0 8px 28px -16px rgba(15, 13, 10, 0.14);
+}
+
+.zyyo-navbar.is-menu-open {
+  background: rgba(14, 12, 10, 0.8);
+  backdrop-filter: blur(22px) saturate(1.25);
+  -webkit-backdrop-filter: blur(22px) saturate(1.25);
+  border-bottom-color: var(--hairline);
+  border-radius: 0 0 18px 18px;
+  box-shadow: 0 20px 48px -16px rgba(0, 0, 0, 0.58);
+}
+
+:root[data-theme="light"] .zyyo-navbar.is-menu-open {
+  background: rgba(247, 244, 237, 0.68);
+  backdrop-filter: blur(24px) saturate(1.35);
+  -webkit-backdrop-filter: blur(24px) saturate(1.35);
+  border-bottom-color: rgba(20, 20, 19, 0.1);
+  box-shadow: 0 18px 40px -18px rgba(15, 13, 10, 0.22);
 }
 
 .zyyo-navbar__inner {
@@ -2464,15 +2481,23 @@ dialog.contact-qr-modal {
    Project Detail Modal (Origin-Aware Spring Open/Close)
    ========================================================================== */
 dialog.project-modal {
+  inset: 0;
+  margin: auto;
   padding: 0;
   border: 1px solid var(--hairline);
   border-radius: 18px;
   background: var(--surface-1);
   color: var(--text-primary);
   width: min(740px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
   max-height: 88vh;
   overflow: hidden;
   box-shadow: 0 28px 80px rgba(0, 0, 0, 0.6);
+}
+
+:root[data-theme="light"] dialog.project-modal {
+  background: #fbf9f5;
+  box-shadow: 0 24px 68px rgba(20, 16, 10, 0.24);
 }
 
 dialog.project-modal::backdrop {
@@ -2852,12 +2877,21 @@ dialog.project-modal::backdrop {
   padding: 8px;
   border-radius: 14px;
   border: 1px solid var(--hairline);
-  background: var(--surface-1);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
+  background: rgba(14, 12, 10, 0.84);
+  backdrop-filter: blur(20px) saturate(1.25);
+  -webkit-backdrop-filter: blur(20px) saturate(1.25);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.36);
   display: flex;
   flex-direction: column;
   gap: 4px;
   z-index: 60;
+}
+
+:root[data-theme="light"] .preset-popover {
+  background: rgba(247, 244, 237, 0.78);
+  backdrop-filter: blur(22px) saturate(1.35);
+  -webkit-backdrop-filter: blur(22px) saturate(1.35);
+  box-shadow: 0 18px 42px -12px rgba(15, 13, 10, 0.18);
 }
 
 .preset-popover[hidden] {
@@ -2927,10 +2961,9 @@ dialog.project-modal::backdrop {
 }
 
 .mobile-nav-drawer {
+  margin-top: 10px;
   border-top: 1px solid var(--hairline-soft);
-  background: var(--surface-1);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: transparent;
 }
 
 .mobile-nav-drawer[hidden] {
@@ -3568,17 +3601,18 @@ img.is-zoomable:hover {
     width: 100%;
   }
 
-  .project-modal {
-    margin: auto 0 0;
-    width: 100%;
-    max-width: 100%;
-    max-height: 88dvh;
-    border-radius: 20px 20px 0 0;
-    border-bottom: 0;
+  dialog.project-modal {
+    inset: 0;
+    margin: auto;
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+    max-height: 86dvh;
+    border-radius: 18px;
+    border: 1px solid var(--hairline);
   }
 
   .project-modal__shell {
-    max-height: 88dvh;
+    max-height: 86dvh;
   }
 
   .project-modal__header {
